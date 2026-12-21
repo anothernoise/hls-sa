@@ -1,6 +1,6 @@
 # AI risk & mitigation in healthcare
 
-> _Last reviewed: 2026-07-16 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -35,6 +35,14 @@ NIST added a **Generative AI Profile (AI 600-1, July 2024)** layering GenAI-spec
 including *confabulation*, data privacy, information integrity, information security, and harmful
 bias — on top of the base framework. It supplements AI 100-1 rather than replacing it: the base
 gives you the governance process, the profile gives you the GenAI risk taxonomy.
+
+**Version status (December 2026).** AI RMF 1.0, published in January 2023, is still the final
+version. NIST released a draft 2.0 for public comment on 9 December 2026 (comments due 8 February
+2027) and describes it as an update for readability and usability that keeps the overall
+structure; NIST's own pages now title the framework the "SI Risk Management Framework", which is
+the name to search for. Build on the four functions, and re-check the
+[NIST framework page](https://www.nist.gov/itl/ai-risk-management-framework) before citing a
+version in a contract or policy.
 
 For an SA, the practical value is that **Govern/Map/Measure/Manage maps cleanly onto artifacts you
 already owe** — Map produces the intended use statement and risk file, Measure produces the
@@ -108,12 +116,30 @@ Beyond the table above, LLM-based clinical systems add failure modes with no cla
   single-run validation proves less than it does for a deterministic model; evaluate distributions
   of behavior, and pin versions.
 
-## Mitigation practices that generalize
+## Lab
+
+No hosted lab — a self-contained exercise (about an hour) on a model you operate or are evaluating.
+
+1. **Map.** Write one sentence for the intended use and one for the label. Is the label the thing
+   you care about, or a proxy for it? Name the proxy gap.
+2. **Measure.** Pick three rows from the risk taxonomy that apply. For each, write the metric, the
+   subgroups you would stratify by, and the numeric trigger.
+3. **Manage.** For each trigger, name the owner and the action (investigate, roll back, retire).
+4. **Stress the vendor claim.** Take the headline performance number you were given and list what
+   you would need to reproduce it locally: cohort definition, time period, prevalence, threshold.
+5. **Govern.** Who can switch the model off at 02:00, and how would they know they should?
+
+Compare your answers with the Obermeyer and Wong cases above: would your plan have caught either?
+
+## Design guidance
+
+Mitigation practices that generalize:
 
 1. **Interrogate the label before the model.** Most consequential bias enters through the target
    variable, not the algorithm.
 2. **Validate externally, on your own population**, before deployment — vendor-reported performance
-   is a hypothesis about your site, not a result.
+   is a hypothesis about your site, not a result. Silent-mode runs and site recalibration are
+   covered in [clinical predictive modeling](./09-clinical-predictive-modeling.md).
 3. **Make subgroup performance a release gate**, and monitor it stratified in production, not just
    in aggregate.
 4. **Give every monitored risk a numeric trigger and a named owner** — an unowned dashboard is not
@@ -133,10 +159,12 @@ Beyond the table above, LLM-based clinical systems add failure modes with no cla
    suggest you require before deploying it, and why?
 3. Why is retrieved clinical content treated as data rather than instructions in an agentic system,
    and what breaks if you don't?
+4. Which artifacts does each of Map, Measure and Manage produce, and what is the version status of
+   the NIST AI RMF as of December 2026?
 
 ## Further reading
 
-- [NIST AI Risk Management Framework (AI 100-1)](https://nvlpubs.nist.gov/nistpubs/ai/nist.ai.100-1.pdf) · [Generative AI Profile (AI 600-1)](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf)
+- [NIST AI Risk Management Framework (AI 100-1)](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-ai-rmf-10) · [Generative AI Profile (AI 600-1)](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence) · [NIST framework page, including the draft 2.0](https://www.nist.gov/itl/ai-risk-management-framework)
 - [Obermeyer et al. — Dissecting racial bias in an algorithm used to manage the health of populations (Science, 2019)](https://www.science.org/doi/10.1126/science.aax2342)
 - [Wong et al. — External validation of a widely implemented proprietary sepsis prediction model (JAMA Intern Med, 2021)](https://jamanetwork.com/journals/jamainternalmedicine/fullarticle/2781307)
 - [Regulated AI artifacts](./07-regulated-ai-artifacts.md) · [Ethics in health informatics & AI](../03-compliance/10-informatics-ethics.md)

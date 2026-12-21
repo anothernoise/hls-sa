@@ -7,14 +7,14 @@
 
 This is not just a handbook to read — it is a **bootcamp** built to take you from
 "can build software" to "can own a health & life science solution architecture." It
-braids three strands and proves them with graded, hands-on labs:
+braids three strands and backs them with hands-on labs and exercises:
 
 1. **The SA craft** — turn ambiguous business problems into defensible designs,
    communicate trade-offs, and own a solution end-to-end.
 2. **The health & life science (HLS) domain** — the data standards, regulations, and
    platform building blocks that make this industry different from everything else.
-3. **Hands-on delivery** — every module pairs concepts with labs you build and run, so
-   you finish with a portfolio of working reference architectures.
+3. **Hands-on delivery** — modules pair concepts with labs and in-chapter exercises, so
+   you finish with a portfolio of reference architectures you built yourself.
 
 ---
 
@@ -33,9 +33,10 @@ You can already write code or build data pipelines. By the end you will:
 - **Modules.** Module 0 (orientation) plus ten parts, each a module. Read Module 0 and
   Part 1 first; Parts 2–3 (clinical data + compliance) are foundational; the rest build on them.
 - **Pace.** Self-paced or cohort-paced. A typical cohort runs ~10–12 weeks (roughly one
-  part per week); self-paced learners go faster or slower. Budget ~20 min per chapter to
-  read and 1–3 hours per lab.
-- **Labs.** Each module links a hands-on lab (see below). Labs are where the learning sticks.
+  part per week); self-paced learners go faster or slower. Budget ~30 min per chapter to
+  read (about 50 hours for all 102 chapters) and 1–3 hours per lab.
+- **Labs.** Modules link a companion lab repo or give a self-contained exercise (see the
+  status table below). Labs are where the learning sticks.
 - **Assessment.** Every chapter ends with *Check yourself* questions; each part has a lab
   deliverable; the bootcamp ends with a **capstone** (Part 10) — design a multi-cloud,
   multi-jurisdiction HLS platform from a brief.
@@ -44,30 +45,32 @@ You can already write code or build data pipelines. By the end you will:
 
 ## How the labs work (public starter + private solution)
 
-Labs follow a two-repo model:
+Labs follow a two-repo model, and the lab set is still being built out — the table shows
+what you can run today.
 
 - **Starter repos (public).** Each lab has an open, public repo with the architecture
-  write-up, scaffolding, synthetic data, and step-by-step instructions. You fork or clone
-  these and build the solution yourself. These are the "part of the course that is open."
-- **Solution repos (private).** Full reference implementations, instructor notes, graded
-  rubrics, and assessment answer keys live in **private** repositories, granted to enrolled
-  participants. This is the "major part that is hidden," so the learning value of building
-  it yourself is preserved.
+  write-up and, where built, runnable code and step-by-step instructions. You fork or clone
+  these and build the solution yourself.
+- **Solution material (private).** Reference solutions, instructor notes and rubrics are
+  kept in a private repository for enrolled participants. This material is in progress;
+  ask about current availability (see **Licensing & access**).
 
-| Lab | Starter repo (public) | Used in |
-| --- | --- | --- |
-| Synthetic clinical data (Synthea) | [`hls-synthea-data`](https://github.com/anothernoise/hls-synthea-data) | All labs (data foundation) |
-| FHIR interoperability | [`hls-fhir-interop`](https://github.com/anothernoise/hls-fhir-interop) | Part 2 |
-| RWD lakehouse (OMOP) | [`hls-lakehouse-rwd`](https://github.com/anothernoise/hls-lakehouse-rwd) | Part 5 |
-| Clinical RAG on GCP | [`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) | Part 6 |
-| Agentic AI on AWS | [`aws-health-agents`](https://github.com/anothernoise/aws-health-agents) | Part 6 |
-| Medical-imaging AI (MONAI) | [`hls-imaging-ai`](https://github.com/anothernoise/hls-imaging-ai) | Part 6 |
-| Genomics pipeline (nf-core) | [`RNASEQ`](https://github.com/anothernoise/RNASEQ) | Part 7 |
-| Variant store on AWS | [`hls-variant-store-aws`](https://github.com/anothernoise/hls-variant-store-aws) | Part 7 |
-| PBM claims engine on AWS | [`hls-pbm-claims-aws`](https://github.com/anothernoise/hls-pbm-claims-aws) | Part 5 / 8 |
+| Lab | Starter repo (public) | Status (November 2026) | Used in |
+| --- | --- | --- | --- |
+| FHIR interoperability | [`hls-fhir-interop`](https://github.com/anothernoise/hls-fhir-interop) | **Runnable** — SMART on FHIR app (FastAPI, tests, Dockerfile). HL7v2 conversion planned. | Parts 2, 8 |
+| Clinical RAG on GCP | [`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) | **Runnable** — RAG starter with an offline mode, evaluation scaffolding and Terraform. | Part 6 |
+| Variant store on AWS | [`hls-variant-store-aws`](https://github.com/anothernoise/hls-variant-store-aws) | **Runnable** — compares S3 Tables, Iceberg, Delta and Hail designs, joined to OMOP. | Part 7 |
+| Synthetic clinical data (Synthea) | [`hls-synthea-data`](https://github.com/anothernoise/hls-synthea-data) | Scaffold — build-out planned. | Data foundation |
+| RWD lakehouse (OMOP) | [`hls-lakehouse-rwd`](https://github.com/anothernoise/hls-lakehouse-rwd) | Scaffold — build-out planned. | Part 5 |
+| Medical-imaging AI (MONAI) | [`hls-imaging-ai`](https://github.com/anothernoise/hls-imaging-ai) | Scaffold — build-out planned. | Part 6 |
+| PBM claims engine on AWS | [`hls-pbm-claims-aws`](https://github.com/anothernoise/hls-pbm-claims-aws) | Scaffold — build-out planned. | Parts 5, 8 |
+| Genomics pipeline | upstream [`nf-core/rnaseq`](https://github.com/nf-core/rnaseq) | In-chapter exercise on the public nf-core pipeline; no bootcamp repo yet. | Part 7 |
+| Agentic AI | — | In-chapter exercise; no bootcamp repo yet. | Part 6 |
 
-> Solution repos and instructor materials are private. To request access (for a cohort,
-> for teaching, or for any reuse of the materials), see **Licensing & access** below.
+Where a lab is a scaffold, the chapter gives a self-contained exercise you can do without it.
+
+> Solution material is private. To request access (for a cohort, for teaching, or for any
+> reuse of the materials), see **Licensing & access** below.
 
 ## Prerequisites
 

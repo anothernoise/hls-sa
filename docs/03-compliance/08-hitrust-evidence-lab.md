@@ -1,125 +1,190 @@
 # HITRUST evidence pack lab
 
-> _Last reviewed: 2026-07-03 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
-- Build a control-mapping worksheet from a HITRUST requirement to your actual implementation and evidence.
-- Correctly classify a control as inherited, shared, or self-evidenced under the cloud shared-responsibility model.
+- Build a control-mapping worksheet from a HITRUST requirement statement to your implementation and evidence, per maturity level.
+- Classify a requirement as inherited, shared or your own under the cloud shared-responsibility model, using the provider's Shared Responsibility Matrix.
+- Automate operating-evidence collection so the evidence exists for the whole assessment period, including the r2 interim assessment.
 - Assemble an evidence pack an assessor can review without a round of follow-up questions.
 
 ## From "what HITRUST is" to "what you hand the assessor"
 
-[HITRUST](./01-hitrust.md) explains the CSF, the tiered assessments, and the architectural pattern
-(policy-as-code + IaC + centralized logging) that makes certification tractable. This chapter is
-the concrete mechanics: **the actual worksheet and evidence pack an SA builds** to get a system
-through an assessment without scrambling in the final weeks.
+[HITRUST](./01-hitrust.md) explains the CSF, the three assessments, maturity scoring and inheritance. This chapter is the mechanics: the worksheet and evidence pack an SA builds so the team is not scrambling in the final weeks. It is a paper-and-CLI lab. You do not need MyCSF access to do it, but the artefacts are shaped to load into MyCSF, the HITRUST platform where requirement statements are scored and evidence is linked.
 
 ```mermaid
-flowchart LR
-  Req["CSF requirement"] --> Map["Control mapping worksheet"]
-  Map --> Classify["Classify:<br/>inherited / shared / self-evidenced"]
-  Classify --> Collect["Evidence collection<br/>(continuous, not last-minute)"]
-  Collect --> Pack["Evidence pack<br/>(assessor-ready)"]
-  Pack --> Gap["Remaining gaps → remediation plan"]
+flowchart TB
+  Req["Requirement statements<br/>(generated in MyCSF for your scope)"] --> Map["Control-mapping worksheet"]
+  Map --> Classify["Classify each one:<br/>inherited, shared or own"]
+  Classify --> Collect["Collect evidence continuously,<br/>per maturity level"]
+  Collect --> Pack["Evidence pack with index"]
+  Pack --> Gap["Gap list with owners and dates"]
 ```
 
 ## Step 1 — the control-mapping worksheet
 
-For every applicable CSF requirement (scoped by your target assessment — e1/i1/r2, per
-[HITRUST](./01-hitrust.md)), map it to a concrete row before you think about evidence at all:
+The unit of assessment is the **requirement statement**. Your set depends on the assessment: fixed for e1 and i1, generated from your risk factors and scope for r2. Export the list from MyCSF (or from your assessor's readiness workbook) and use HITRUST's own identifiers. Do not invent a numbering scheme, because the assessor will have to translate it back.
 
-| Control ID | Control statement (paraphrased) | System(s) in scope | Implementation | Owner | Status |
-| --- | --- | --- | --- | --- | --- |
-| e.g. AC.1 | Access to ePHI-storing systems is restricted via unique user ID + RBAC | FHIR data store, analytics warehouse | SSO via IdP + role-based IAM policies | Platform team | Implemented |
-| e.g. AU.3 | Audit logs capture all access to ePHI and are retained per policy | All PHI-touching services | Centralized logging (SIEM), 7-year retention | Security team | Implemented |
-| e.g. CM.2 | Configuration changes are reviewed and tracked | Cloud infrastructure | IaC (Terraform) + PR review | Platform team | Implemented |
+Map every statement to one row before you think about evidence:
 
-The worksheet is the artifact that turns "we think we're compliant" into "here is exactly what
-satisfies this requirement, and who owns it" — and it's what surfaces gaps early, while there's
-still time to fix them.
+| Requirement statement | Assessment domain | Systems in scope | Implementation | Classification | Owner | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| ID and text as shown in MyCSF (paraphrased here: unique IDs and role-based access for systems holding covered information) | Access Control | FHIR data store, analytics warehouse | SSO through the identity provider; role-based IAM policies in Terraform | Own | Platform team | Implemented |
+| Paraphrased: audit logs record access to covered information and are retained per policy | Audit Logging & Monitoring | All PHI-touching services | Cloud audit trail to a central, write-once log archive | Shared | Security team | Implemented |
+| Paraphrased: configuration changes are reviewed and tracked | Configuration Management | Cloud infrastructure | IaC with pull-request review and pipeline deploys only | Own | Platform team | Implemented |
+| Paraphrased: physical access to facilities is controlled | Physical & Environmental Security | Cloud data centres | Provider control | Inherited | Compliance lead | Inheritance requested |
 
-## Step 2 — evidence collection: design evidence vs. operating evidence
+The worksheet turns "we think we are compliant" into "this is what satisfies each requirement and who owns it". It surfaces gaps while there is still time to fix them.
 
-Assessors need two different kinds of proof, and conflating them is the most common evidence-pack
-mistake:
+## Step 2 — evidence per maturity level
 
-- **Design evidence** — policies, procedures, and architecture diagrams (your [C4 diagrams](../01-foundations/02-c4-and-adrs.md)
-  showing exactly where PHI flows) proving the control was *designed* correctly.
-- **Operating evidence** — logs, exports, and sign-offs proving the control actually *operated*
-  throughout the assessment period. A written access-control policy is design evidence; a
-  quarterly access-review log showing it was actually performed four times is operating evidence.
-  Assessors sample across the period, so evidence has to exist continuously — not be generated the
-  week before the assessment.
+For e1 and i1, assessors score **implementation** only. For r2, each requirement statement is scored on up to five levels, and each level needs its own kind of evidence. Add these columns to the worksheet for r2:
 
-**The fix is automation, not diligence.** A scheduled job that exports IAM policy state and
-access-review sign-offs into an evidence repository monthly means you are never reconstructing a
-year of history from memory. This is the same "policy-as-code + centralized logging" discipline
-[HITRUST](./01-hitrust.md) already recommends — applied specifically to evidence generation.
+| Level | What the assessor wants | Example for quarterly access reviews |
+| --- | --- | --- |
+| Policy | An approved, dated document that states the rule and covers every element of the requirement | Access-control policy, section on periodic review, with approval record |
+| Procedure | A documented how-to that someone could follow | Runbook: who runs the review, from which report, how removals are ticketed |
+| Implemented | Proof the control operated across the scope and the period, tested on a sample | Four quarterly review exports with sign-off; sampled removals traced to tickets |
+| Measured | A metric or independent check that tells you whether it keeps operating | Dashboard of review completion per system, reviewed monthly by a named role |
+| Managed | Proof that you act when the measure shows a problem | Ticket and outcome from the quarter when one system's review was late |
 
-## Step 3 — inherited controls and the shared-responsibility cut line
+Two distinctions prevent most rework:
 
-HITRUST allows **inheritance**: a control your cloud provider already satisfies (and has its own
-certification for) doesn't need to be independently re-evidenced by you — but only if you draw the
-cut line correctly. Cloud providers publish compliance packages (e.g. AWS Artifact) mapping their
-own certifications to CSF requirements; use that as your starting point, then classify every row:
+- **Design evidence versus operating evidence.** A policy shows the control was designed. A year of review exports shows it operated. Assessors sample across the period, so operating evidence must exist continuously. It cannot be generated the week before fieldwork.
+- **Scope coverage.** A control that operates on three of four in-scope systems is not fully implemented. The worksheet's "systems in scope" column is what the sample is drawn from, so keep it accurate against your [C4 diagrams](../01-foundations/02-c4-and-adrs.md).
+
+## Step 3 — automate operating evidence
+
+The fix for missing history is automation. A scheduled job that exports configuration and review state into a write-once evidence store means nobody reconstructs a year from memory. A minimal AWS collector:
+
+```bash
+#!/usr/bin/env bash
+# Monthly evidence snapshot. Run from CI with a read-only role.
+set -euo pipefail
+STAMP=$(date -u +%Y-%m-%d)
+OUT="evidence/${STAMP}"
+mkdir -p "${OUT}"
+
+# Access control: every IAM user, MFA status, key age
+aws iam generate-credential-report >/dev/null
+sleep 10
+aws iam get-credential-report --query Content --output text | base64 -d > "${OUT}/iam-credential-report.csv"
+
+# Encryption and public access, per PHI bucket
+for B in $(cat phi-buckets.txt); do
+  aws s3api get-bucket-encryption   --bucket "${B}" > "${OUT}/s3-${B}-encryption.json"
+  aws s3api get-public-access-block --bucket "${B}" > "${OUT}/s3-${B}-public-access.json"
+done
+
+# Audit logging: trail configuration (multi-region, log validation, destination)
+aws cloudtrail describe-trails > "${OUT}/cloudtrail-trails.json"
+
+# Make the snapshot tamper-evident, then store it under object lock
+( cd "${OUT}" && sha256sum * > SHA256SUMS )
+aws s3 cp "${OUT}" "s3://org-evidence-locked/${STAMP}/" --recursive
+```
+
+Each file name maps to a worksheet row. The same idea applies on any platform: export the state, timestamp it, hash it, store it where it cannot be altered. Access-review sign-offs, vulnerability-scan summaries and restore-test results follow the same pattern from their own tools.
+
+Plan the calendar as well as the tooling. An r2 certification has an **interim assessment** after one year, so evidence collection never stops after the first certificate. Ask your assessor early which lead times HITRUST's Assessment Handbook currently requires for new policies and newly implemented controls before they can be tested. A control switched on the week before fieldwork may not count.
+
+## Step 4 — inheritance and the shared-responsibility cut line
+
+HITRUST lets an assessment **inherit** results from a cloud provider's own HITRUST certification, so you do not re-test the provider's data centres. The mechanics are specific:
+
+1. Download the provider's **Shared Responsibility Matrix (SRM)** from HITRUST. It marks each requirement statement as inheritable in full, in part, or not at all for that provider.
+2. Confirm that every service you use for in-scope data is inside the provider's certified scope. AWS, for example, states that customers can inherit only when they use HITRUST-certified services.
+3. Submit the **inheritance request through MyCSF**, following HITRUST's inheritance guidance. A citation to the provider's SOC 2 report in your own spreadsheet is not inheritance.
+4. For partly inheritable requirements, evidence your side.
 
 | Control area | Typical classification | Why |
 | --- | --- | --- |
-| Physical data-center security | **Fully inherited** | The provider's own certified control; you have no access to the physical facility |
-| Hypervisor / host OS patching | **Fully inherited** | Below your responsibility boundary in a managed service |
-| Network configuration (VPC, security groups) | **Your responsibility** | The provider gives you the tool; you configure it — a misconfigured security group is your finding, not theirs |
-| IAM policy design & least privilege | **Your responsibility** | Entirely a configuration choice you make |
-| Encryption at rest | **Shared** | The provider offers the capability and manages the underlying HSM; you must actually enable it and, for r2-level rigor, manage your own keys |
-| Application-layer access control | **Fully your responsibility** | Nothing here is the provider's to inherit |
+| Physical data-centre security | Inherited | You have no access to the facility |
+| Hypervisor and host patching for managed services | Inherited | Below your responsibility boundary |
+| Network configuration (VPC rules, security groups) | Own | The provider supplies the tool; you configure it |
+| IAM policy design and least privilege | Own | Entirely your configuration |
+| Encryption at rest | Shared | The provider runs the key-management service; you must enable encryption on every resource and control key access |
+| Application-layer access control | Own | Nothing here belongs to the provider |
 
-**The trap:** assuming a *capability* the provider offers is the same as a *control* you've
-satisfied. "Encryption at rest is available" is not evidence; "customer-managed keys are enabled
-on every PHI-storing resource, verified by this IaC scan" is. An assessor will ask you to prove
-*your* configuration, not cite the provider's marketing page — cite the specific section of the
-provider's SOC 2/HITRUST report you're relying on, not just its existence.
+**The trap** is treating a provider *capability* as a *control you have satisfied*. "Encryption at rest is available" is not evidence. "Encryption is enabled on every in-scope store, shown by this month's export" is. HITRUST says organisations can inherit as much as 70% to 85% of requirements from participating providers, which is achievable only when the architecture leans on in-scope managed services.
 
-## Step 4 — assembling the pack
+## Step 5 — assembling the pack
 
-The final deliverable is one index (spreadsheet or repo) covering every applicable requirement,
-classified into exactly one of three states:
+The deliverable is one index covering every applicable requirement statement, each in exactly one state:
 
-1. **Inherited** — pointer to the specific provider certification/report section relied on.
-2. **Self-evidenced** — pointer to your own design + operating evidence artifacts.
-3. **Gap** — not yet satisfied, with an owner and a remediation date, surfaced *before* the
-   assessment starts, not discovered during it.
+1. **Inherited**: the MyCSF inheritance request and the SRM row relied on.
+2. **Self-evidenced**: links to design and operating evidence, per maturity level for r2.
+3. **Gap**: not yet satisfied, with an owner and a remediation date.
 
-An evidence pack with zero gaps because gaps were hidden rather than fixed fails harder than one
-with an honest, dated remediation plan — assessors distinguish between the two.
+An index entry, kept in the repository next to the collector:
+
+```yaml
+- requirement: "<ID as shown in MyCSF>"
+  domain: Access Control
+  classification: own
+  evidence:
+    policy: policies/access-control-v4.pdf#section-6
+    procedure: runbooks/quarterly-access-review.md
+    implemented:
+      - evidence/2026-03-31/access-review-signoff.pdf
+      - evidence/2026-06-30/access-review-signoff.pdf
+      - evidence/2026-09-30/access-review-signoff.pdf
+      - evidence/2026-12-21/iam-credential-report.csv
+    measured: dashboards/access-review-completion.md
+    managed: tickets/SEC-412-late-review-followup.md
+  self_score: {policy: 100, procedure: 75, implemented: 75, measured: 50, managed: 50}
+  owner: platform-team
+```
+
+With HITRUST's r2 weights (15, 20, 40, 10, 15 per cent) this entry self-scores `15 + 15 + 30 + 5 + 7.5 = 72.5`. Self-scoring every row before the assessor does is the fastest way to see which domains are at risk, since certification depends on each domain's average.
+
+Surface gaps honestly. Requirements that score low need a corrective action plan with an owner and a date. A pack that shows three known gaps with dated plans is more credible than one that claims none and falls apart under sampling.
+
+## Common failure modes
+
+- **Evidence that cannot be dated.** Screenshots without timestamps or system names get rejected. Prefer exports with metadata.
+- **Population not provable.** The assessor samples from "all in-scope systems" or "all new hires". If you cannot produce the full list, the sample cannot be drawn.
+- **Scope creep in mid-assessment.** A new PHI data store added after scoping is either out of scope (and must not hold PHI) or untested.
+- **Inheritance assumed, never requested.** Found late, it turns dozens of rows into gaps.
+- **Policy and reality diverge.** The policy says 90-day reviews, the evidence shows quarterly-ish. Fix the policy or the practice before fieldwork.
+
+## Lab
+
+Complete the exercise for a system you know, or for the SMART on FHIR sample app in [anothernoise/hls-fhir-interop](https://github.com/anothernoise/hls-fhir-interop) (`smart-app/`) imagined as deployed on one cloud:
+
+1. Write ten worksheet rows across at least four assessment domains, with a classification for each.
+2. For three "own" rows, list the evidence you would collect at each of the five maturity levels and self-score them with the r2 weights.
+3. Adapt the collector script to your platform (or dry-run it against a sandbox account) and name the worksheet row each output file supports.
+4. Produce the gap list: every row scoring below your target, with an owner and a date.
+
+Success criterion: a reviewer who has never seen the system can open the index, pick any row, and reach dated evidence in two clicks.
 
 ## Design guidance
 
-1. **Build the control-mapping worksheet first**, before collecting a single piece of evidence —
-   it tells you what to collect and who owns it.
-2. **Automate operating-evidence collection** on a schedule; never plan to reconstruct a year of
-   history from memory or Slack.
-3. **Never inherit a control you haven't actually configured** — a provider capability is not
-   evidence of your control until you can point to your own configuration.
-4. **Cite the specific section** of a provider's compliance report you're relying on, not just its
-   existence.
-5. **Surface gaps early with a dated remediation plan** — an honest gap list is stronger evidence
-   of a mature program than a suspiciously clean one.
+1. **Build the worksheet first**, using HITRUST's identifiers. It tells you what to collect and who owns it.
+2. **Automate operating evidence on a schedule** and store it immutably.
+3. **Evidence each maturity level separately** for r2. Policy and procedure are 35% of the score.
+4. **Request inheritance in MyCSF early**, and only for services in the provider's certified scope.
+5. **Never claim a control you have not configured.** A provider capability is not your evidence.
+6. **Keep a dated gap list** with corrective action plans.
+7. **Trade-off:** full automation of evidence takes engineering time up front and pays back at every interim and recertification. Manual collection is cheaper once and more expensive every year after.
 
 ## Check yourself
 
-1. Your platform enables AWS's default encryption-at-rest feature but never configures
-   customer-managed keys. Is that control inherited, shared, or your own responsibility — and why
-   does the distinction matter to an assessor?
-2. What is the difference between design evidence and operating evidence, and why does an access
-   control *policy* alone not satisfy an assessor?
-3. Why might an evidence pack listing three known gaps with remediation dates score better with an
-   assessor than one claiming zero gaps?
+1. Your platform relies on the provider's default encryption at rest. Is that requirement inherited, shared or your own, and what evidence is yours to produce?
+2. What is the difference between design evidence and operating evidence, and why does an access-control policy alone not satisfy an assessor?
+3. Where is a HITRUST inheritance request made, and what document tells you which requirements are inheritable?
+4. Which maturity levels are scored for i1, and which for r2?
+5. Using the r2 weights, what does a requirement score with policy 100, procedure 100, implemented 50, measured 0, managed 0?
+6. Why might a pack listing three gaps with remediation dates do better than one claiming zero gaps?
 
 ## Further reading
 
 - [HITRUST](./01-hitrust.md)
-- [Observability for clinical platforms](../10-sa-craft/07-observability-for-clinical-platforms.md) — treating the audit trail as a live signal, not just filed evidence
-- [AWS Artifact — compliance reports mapped to frameworks](https://aws.amazon.com/artifact/)
-- [HITRUST — assessment portfolio](https://hitrustalliance.net/hitrust-framework)
+- [HITRUST r2 assessment](https://hitrustalliance.net/assessments-and-certifications/r2) · [HITRUST Shared Responsibility and Inheritance Program](https://hitrustalliance.net/shared-responsibility-and-inheritance-program)
+- [HITRUST Assessment Handbook (PDF)](https://hitrustalliance.net/hubfs/HITRUST-Assessment-Handbook.pdf) · [Control Maturity Scoring Rubrics (PDF)](https://hitrustalliance.net/hubfs/HITRUST-CSF-Control-Maturity-Scoring-Rubrics.pdf)
+- [AWS and HITRUST (services in scope, inheritance)](https://aws.amazon.com/compliance/hitrust/) · [AWS Artifact](https://aws.amazon.com/artifact/)
+- [Observability for clinical platforms](../10-sa-craft/07-observability-for-clinical-platforms.md) — treating the audit trail as a live signal, not only filed evidence

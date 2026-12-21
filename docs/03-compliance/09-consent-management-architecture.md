@@ -1,138 +1,189 @@
 # Consent management architecture
 
-> _Last reviewed: 2026-07-09 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
-- Design a consent data model with the right granularity for a given use case, instead of a single boolean flag.
-- Place consent enforcement at the specific points in an architecture where it actually has to run — not just where it gets recorded.
-- Handle consent revocation correctly, including what it can and cannot retroactively undo.
+- Design a consent data model with the right granularity for a use case, instead of a single boolean flag.
+- Write a FHIR R4 `Consent` resource and explain what changed in R5.
+- Place consent enforcement at the points in an architecture where it has to run, not only where it is recorded.
+- Handle revocation correctly under HIPAA, 42 CFR Part 2 and GDPR, including what it can and cannot undo.
 
 ## Consent needs an architecture, not just a policy
 
-[De-identification & consent](./04-deidentification-consent.md) already states the core rule: "a
-consent flag that no system checks is theater." This chapter is the technical follow-through —
-because both the [HIE](../08-integration/06-hie-architecture.md) and
-[TEFCA/QHIN](../02-interoperability/16-uscdi-tefca-labs.md) chapters flagged that **consent models
-vary by state and network** without specifying how a system actually implements variable,
-enforceable consent. That's the gap this chapter closes.
+[De-identification and consent](./04-deidentification-consent.md) states the core rule: a consent flag that no system checks is theatre. This chapter is the technical follow-through. The [HIE](../08-integration/06-hie-architecture.md) and [TEFCA](../02-interoperability/16-uscdi-tefca-labs.md) chapters both note that consent models vary by state and by network. Here is how a system implements consent that varies and is still enforced.
 
 ```mermaid
 flowchart TB
-  Capture["Capture<br/>(portal, intake, verbal-to-digital)"] --> Model["FHIR Consent resource<br/>(scope, purpose, period, actor)"]
-  Model --> Enforce1["Enforcement: HIE/TEFCA<br/>query-time filtering"]
-  Model --> Enforce2["Enforcement: FHIR API<br/>+ SMART scopes"]
-  Model --> Enforce3["Enforcement: data platform<br/>row/column masking"]
-  Revoke["Revocation"] -.->|updates| Model
-  Revoke -.->|"stops future disclosure,<br/>does not undo the past"| Enforce1 & Enforce2 & Enforce3
+  Capture["Capture<br/>(portal, intake, paper scanned in)"] --> Model["Consent record<br/>(FHIR Consent resource)"]
+  Model --> E1["Enforce: HIE and TEFCA<br/>query-time filtering"]
+  Model --> E2["Enforce: FHIR API<br/>with SMART scopes"]
+  Model --> E3["Enforce: data platform<br/>row and column policy"]
+  Revoke["Revocation"] -.->|"updates"| Model
+  Model --> Audit["Audit log of every<br/>permit and deny decision"]
 ```
+
+One caution before the mechanics: not every data flow runs on consent. Under HIPAA, treatment, payment and operations need no patient authorisation. Under GDPR, care delivery usually rests on Article 9(2)(h), not consent ([GDPR](./03-gdpr-residency.md)). Consent management covers the flows where the law or the organisation's policy makes the patient's choice decisive: research, Part 2 records, HIE opt-in or opt-out, marketing, and data sharing with apps.
 
 ## The FHIR `Consent` resource
 
-FHIR models consent as a first-class, computable resource rather than a flag: it carries a
-**scope** (what kind of consent — treatment, research, data sharing), a **provision** (permit or
-deny, and under what conditions), a **period** (when it's valid), and **actors** (who is granted or
-excluded access). Modeling consent this way — instead of a boolean on a patient record — is what
-makes the granularity models below actually implementable rather than aspirational.
+FHIR models consent as a computable resource. Most production systems run **FHIR R4**, and the resource changed between versions, so be explicit about which one you mean.
+
+| Aspect | R4 (4.0.1) | R5 (5.0.0) |
+| --- | --- | --- |
+| Kind of consent | `scope` (required): privacy, research, treatment, advance directive | `scope` removed; use `category` |
+| Who it is about | `patient` | `subject` |
+| When | `dateTime` | `date`, plus `period` |
+| Base decision | `provision.type`: permit or deny | top-level `decision`: permit or deny |
+| Rules | One root `provision` with nested exceptions | A list of `provision` entries |
+| Legal basis | `policy` or `policyRule` (one is required) | `regulatoryBasis`, `policyBasis` |
+
+In both versions a provision can constrain the **period**, the **actor** (who receives or is excluded), the **purpose** of use, the **security label** of the data, and the data's type or codes.
+
+## Worked example: a Part 2 consent in FHIR R4
+
+A patient of a substance-use clinic signs a single consent for treatment, payment and operations, with one exception: nothing goes to a named occupational-health provider.
+
+```json
+{
+  "resourceType": "Consent",
+  "status": "active",
+  "scope": {
+    "coding": [ { "system": "http://terminology.hl7.org/CodeSystem/consentscope",
+                  "code": "patient-privacy" } ]
+  },
+  "category": [
+    { "coding": [ { "system": "http://loinc.org", "code": "59284-0" } ] }
+  ],
+  "patient": { "reference": "Patient/123" },
+  "dateTime": "2026-11-03T10:15:00Z",
+  "organization": [ { "reference": "Organization/recovery-clinic" } ],
+  "sourceReference": { "reference": "DocumentReference/signed-consent-form" },
+  "policy": [ { "uri": "https://www.ecfr.gov/current/title-42/section-2.31" } ],
+  "provision": {
+    "type": "permit",
+    "period": { "start": "2026-11-03" },
+    "purpose": [
+      { "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason", "code": "TREAT" },
+      { "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason", "code": "HPAYMT" },
+      { "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason", "code": "HOPERAT" }
+    ],
+    "securityLabel": [
+      { "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode", "code": "42CFRPart2" }
+    ],
+    "provision": [
+      {
+        "type": "deny",
+        "actor": [
+          { "role": { "coding": [ { "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+                                    "code": "IRCP" } ] },
+            "reference": { "reference": "Organization/occupational-health-co" } }
+        ]
+      }
+    ]
+  }
+}
+```
+
+How an enforcement point evaluates a request against it:
+
+| Request | Matching rule | Decision |
+| --- | --- | --- |
+| Hospital clinician, purpose `TREAT`, data labelled `42CFRPart2` | Root provision | Permit |
+| Health plan, purpose `HPAYMT` | Root provision | Permit |
+| Research team, purpose `HRESCH` | No provision covers the purpose | Deny; needs a separate research consent |
+| Occupational-health provider, any purpose | Nested deny by actor | Deny |
+| Any request after `status` becomes `inactive` | Consent no longer active | Deny |
+
+Two things make this work. The data must carry the matching security label ([behavioral health data](./07-behavioral-health-data.md) shows the tagging). And the requester's purpose of use must be asserted and trustworthy; in TEFCA and HIE exchange it travels with the query, and inside an organisation it comes from the application context.
 
 ## Four granularity models
 
-Pick the granularity the use case actually needs — more granularity is not automatically better,
-since each level adds real engineering and UX cost:
+Pick the granularity the use case needs. Each level adds engineering and user-experience cost.
 
 | Model | What it controls | Where it shows up |
 | --- | --- | --- |
-| **All-or-nothing** | Organization-level opt-in/opt-out | Common in [HIE](../08-integration/06-hie-architecture.md) participation — simplest, least patient control |
-| **Category-based** | Sensitivity category (behavioral health, reproductive health, genetic data) | [42 CFR Part 2](./07-behavioral-health-data.md) SUD records; GA4GH's [DUO](../07-genomics/04-genomics-data-standards.md) data-use categories |
-| **Purpose-of-use-based** | *Why* data is being accessed (treatment, payment, operations, research, public health) | HIPAA TPO; DUO's permitted-use encoding |
-| **Recipient-based** | *Who* specifically is allowed access | Traditional Part 2 redisclosure consent, named-provider sharing |
+| **All-or-nothing** | Organisation-level opt-in or opt-out | Common for [HIE](../08-integration/06-hie-architecture.md) participation. Simplest, least patient control |
+| **Category-based** | Sensitivity category (SUD, reproductive health, genetic data) | [42 CFR Part 2](./07-behavioral-health-data.md) records; GA4GH [DUO](../07-genomics/04-genomics-data-standards.md) data-use categories |
+| **Purpose-based** | Why the data is accessed (treatment, payment, operations, research, public health) | HIPAA TPO; DUO's permitted-use codes |
+| **Recipient-based** | Who is allowed access | Named-provider sharing; Part 2 consents that name recipients |
 
-Real systems usually combine two of these — e.g., purpose-of-use plus category — rather than
-picking one in isolation.
+Real systems usually combine two, for example purpose plus category as in the example above.
 
-## Enforcement points: where consent actually has to run
+## Enforcement points: where consent has to run
 
-Recording consent is necessary but not sufficient — a consent record that nothing *checks* at the
-moment of access is the "theater" [de-identification & consent](./04-deidentification-consent.md)
-warns about. There are four distinct places enforcement has to happen, and missing any one of them
-leaves a gap:
+1. **At capture.** Tag the record with its consent context and security labels when it is created, so downstream systems inherit them.
+2. **At HIE or TEFCA query time.** The [record locator](../08-integration/06-hie-architecture.md) or responding gateway checks consent **before** returning results. Logging the access afterwards is not enforcement.
+3. **At the FHIR API.** [SMART on FHIR](../02-interoperability/05-smart-on-fhir.md) scopes limit which *kinds* of data an app may request. A consent-aware server also filters *whose* resources and *which labelled* resources are returned for this requester and purpose. These are two separate checks.
+4. **In the data platform.** [Governance](../05-data-platforms/03-governance-contracts.md) row and column policies take consent status as an input alongside role. Consent has to be joined in as data, typically a table of patient, purpose, status and effective dates that policies reference.
 
-1. **At capture/intake** — tag the record with its consent context as it's created, so downstream
-   systems inherit the scope rather than having to reconstruct it later.
-2. **At HIE/TEFCA query time** — the [Record Locator Service](../08-integration/06-hie-architecture.md)
-   or a TEFCA query must check consent **before** returning results, not log the access after the
-   fact and hope for the best.
-3. **At the FHIR API layer** — [SMART on FHIR](../02-interoperability/05-smart-on-fhir.md) scopes
-   handle *what kind* of data an app can request; a consent-aware FHIR server additionally filters
-   *which patients'* resources are returned based on whether their consent covers this requester's
-   purpose. These are two different checks that are easy to conflate.
-4. **In the data platform** — [governance](../05-data-platforms/03-governance-contracts.md)'s
-   row/column masking should be driven by consent status as an input, not just role — the same
-   masking mechanism, one more policy dimension.
+Keep one decision service (a policy decision point) and call it from all four places. Four separate implementations of the same rules will drift.
 
-## Revocation: what it does and doesn't undo
+## Revocation: what it does and does not undo
 
-Consent is not fire-and-forget. When a patient revokes consent, the system must **stop future
-disclosures immediately** — but it generally **cannot retroactively un-share data that already went
-out** under a prior valid consent. This is a real, important nuance to design for explicitly rather
-than discover during an incident: revocation changes what the next query returns; it does not
-reach into a partner organization's system and delete what they already received. Audit logs of
-what was disclosed under the old consent remain — and need to, since they're the evidence of what
-was legitimately shared before the change.
+Revocation stops future use and disclosure. What it does to the past depends on the regime.
 
-## Case study: 42 CFR Part 2's segmentation history
+| Regime | Rule | Design consequence |
+| --- | --- | --- |
+| HIPAA authorisation | Revocable in writing at any time, except where the covered entity has already acted in reliance on it (45 CFR 164.508(b)(5)) | Stop new disclosures; past ones stand |
+| 42 CFR Part 2 | Revocable in writing, except where the holder has already acted in reliance (§2.31(a)(6)); a single TPO consent lasts until revoked (§2.33(a)(2)) | Same, and recipients keep what they lawfully received |
+| GDPR consent | Withdrawal at any time, as easy as giving it; earlier processing stays lawful (Article 7(3)). The person can then require erasure if no other legal ground applies (Article 17(1)(b)) | Stop processing **and** be able to delete, unless another basis such as a legal retention duty applies |
 
-[Behavioral health data architecture](./07-behavioral-health-data.md) already covers this in
-depth, but it's worth re-reading here as a **concrete lesson in consent granularity's real cost**:
-Part 2 historically required data **segmentation** — physically or logically separating SUD records
-so they could be selectively withheld per the recipient-based consent model above. That's the
-most granular, most expensive end of the spectrum: a distinct access-control boundary, its own
-integration surface, and its own emergency break-glass procedure. The 2024 final rule relaxed the
-mandate specifically because over-segmentation created a **clinical-safety risk** — a clinician who
-can't see relevant history in an emergency. The lesson generalizes: **the most granular consent
-model is not automatically the safest one** — it can trade privacy risk for clinical-safety risk,
-and the right level depends on the specific data category, not a default instinct toward maximum
-restriction.
+So "revocation cannot reach back" is a US rule of thumb, not a universal one. Under GDPR, a withdrawal can start a deletion workflow across your own stores, backups included within their retention cycle.
+
+Operational points that apply everywhere:
+
+- **Propagation time is a design parameter.** If the API caches consent decisions for an hour, a revocation takes up to an hour to bite. Decide the acceptable lag and write it down.
+- **Keep the audit trail.** Records of what was disclosed under the old consent are the evidence that it was lawful.
+- **Derived data.** Decide what happens to models trained and aggregates computed before revocation. A common position is that they are not unwound but every later training run and refresh excludes the patient. Whatever you decide, state it in the consent text.
+
+## Case study: Part 2 and segmentation
+
+Before 2024, Part 2's recipient-specific consent pushed organisations toward segmenting SUD records: a separate access boundary, separate integrations, separate emergency access. That is the most granular and most expensive end of the spectrum. The 2024 final rule added one sentence: a Part 2 program, covered entity or business associate that receives records **under a single consent for all TPO** is not required to segregate or segment them (42 CFR 2.12(d)(2)(i)(C)). It did not lift the other limits, and recipients must still be able to identify Part 2 data. Details are in [Behavioral health data architecture](./07-behavioral-health-data.md).
+
+The general lesson: the most granular consent model is not automatically the safest. Hiding data from treating clinicians trades a privacy risk for a clinical-safety risk, and the right level depends on the data category.
 
 ## Data Segmentation for Privacy (DS4P)
 
-For organizations that do need to segment (multi-state operation with stricter state law, or a
-deliberate architecture choice per the case study above), **HL7's Data Segmentation for Privacy
-(DS4P)** implementation guide provides the standard mechanism: metadata tags attached to a C-CDA
-or FHIR resource (confidentiality codes, sensitivity codes, obligation/refrain policies) that
-downstream systems can read and enforce consistently, rather than every organization inventing its
-own tagging scheme.
+Where labelling or segmentation is needed, HL7's **Data Segmentation for Privacy** guides give the standard mechanism: security labels on a C-CDA section or a FHIR resource (confidentiality, sensitivity, policy, obligation and refrain codes) that downstream systems read and enforce. Use it in preference to a home-grown tagging scheme, because exchange partners are more likely to understand it.
+
+## Failure modes
+
+- **Consent recorded, never evaluated.** The most common one. Test with a denied case in every enforcement point.
+- **Labels lost in transformation.** An ETL job or format conversion drops security labels, so the policy has nothing to match.
+- **Purpose of use not trustworthy.** Every request claims "treatment". Constrain purposes per client and audit them.
+- **Stale consent copies.** Each system keeps its own copy and they diverge. Keep one source of truth and distribute decisions, not copies.
+- **Scanned PDFs only.** A signed form with no computable record cannot drive enforcement. Keep the document as `source` and encode the rules.
+
+## Lab
+
+No lab repository is attached to this chapter. Use this self-contained exercise: rewrite the JSON example as a research consent that permits purpose `HRESCH` for one named study organisation, for data from 2020 onward only (`dataPeriod`), expiring on a fixed date. Then write five test requests with expected permit or deny results, including one after expiry and one from a different research organisation.
 
 ## Design guidance
 
-1. **Model consent as data, not a flag** — use the FHIR `Consent` resource's structure even if you
-   don't run a full FHIR server, because the shape (scope, provision, period, actor) is the right
-   shape regardless of implementation.
-2. **Enumerate all four enforcement points explicitly** for any system that touches PHI — capture,
-   network/query-time, API-layer, and data-platform — and confirm each one actually checks consent,
-   not just the one that's easiest to instrument.
-3. **Design for revocation from day one**, including the explicit design decision about what
-   happens to data already disclosed under a prior consent — don't leave this ambiguous until a
-   patient actually revokes.
-4. **Don't default to maximum granularity** — the Part 2 segmentation history is a direct lesson
-   that more restrictive consent architecture can itself become a safety risk.
-5. **Use DS4P instead of inventing a tagging scheme** if segmentation is genuinely required —
-   it's the standard your downstream partners are more likely to already support.
+1. **Model consent as data.** Use the FHIR `Consent` shape even without a FHIR server, and state the FHIR version.
+2. **Centralise the decision, distribute the enforcement.** One policy decision service, called at capture, exchange, API and data platform.
+3. **Design revocation on day one**, per regime, including propagation lag, deletion duties and derived data.
+4. **Do not default to maximum granularity.** Each added dimension multiplies test cases and patient-facing choices.
+5. **Log every decision** with the consent version that produced it.
+6. **Trade-off:** query-time evaluation is always current but adds latency to every request; cached or precomputed decisions are fast but lag behind revocation. Choose per enforcement point.
 
 ## Check yourself
 
-1. Why is a consent flag that no system checks at query time equivalent to having no consent
-   control at all?
-2. A patient revokes consent for their data to be shared via an HIE. What changes immediately, and
-   what does *not* get undone?
-3. Why did the 2024 42 CFR Part 2 final rule remove the segmentation mandate, and what does that
-   imply about choosing a consent granularity model in general?
+1. Which element says what kind of consent a FHIR R4 `Consent` is, and what happened to it in R5?
+2. In the worked example, why is a research request denied even though no rule mentions research?
+3. Name the four enforcement points and say why SMART scopes alone are not consent enforcement.
+4. A patient revokes consent. What changes under HIPAA and Part 2, and what extra duty can arise under GDPR?
+5. What exactly did the 2024 Part 2 rule say about segmentation, and for which recipients?
+6. Why should consent decisions come from one service and not four implementations?
 
 ## Further reading
 
-- [HL7 FHIR — Consent resource](https://hl7.org/fhir/consent.html)
-- [HL7 — Data Segmentation for Privacy (DS4P)](https://www.hl7.org/implement/standards/product_brief.cfm?product_id=354)
-- [De-identification & consent](./04-deidentification-consent.md) · [Behavioral health data architecture](./07-behavioral-health-data.md)
-- [HIE architecture](../08-integration/06-hie-architecture.md) · [USCDI, information blocking & TEFCA](../02-interoperability/16-uscdi-tefca-labs.md)
+- [HL7 FHIR R4 — Consent resource](https://hl7.org/fhir/R4/consent.html) and the [R5 version](https://hl7.org/fhir/R5/consent.html)
+- [HL7 FHIR Data Segmentation for Privacy implementation guide](https://hl7.org/fhir/uv/security-label-ds4p/) · [DS4P product brief](https://www.hl7.org/implement/standards/product_brief.cfm?product_id=354)
+- [42 CFR 2.31 — consent requirements](https://www.ecfr.gov/current/title-42/section-2.31)
+- [GDPR Article 7 — conditions for consent](https://gdpr-info.eu/art-7-gdpr/)
+- [De-identification and consent](./04-deidentification-consent.md) · [Behavioral health data architecture](./07-behavioral-health-data.md)
+- [HIE architecture](../08-integration/06-hie-architecture.md) · [USCDI, information blocking and TEFCA](../02-interoperability/16-uscdi-tefca-labs.md)

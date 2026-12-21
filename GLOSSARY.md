@@ -22,8 +22,7 @@ The FHIR `$export` operation that asynchronously exports many resources as NDJSO
 A hierarchical diagramming approach (Context → Container → Component → Code) for describing software architecture at increasing zoom. SAs work primarily at Level 1 (Context) and Level 2 (Container). Ref: [c4model.com](https://c4model.com/).
 
 ## CA Baseline
-The FHIR Canadian Baseline — the set of base FHIR profiles for Canada (the rough analogue of US Core), maintained by Canada Health Infoway to improve interoperability across provinces. Ref: [CA Baseline IG](https://build.fhir.org/ig/HL7-Canada/ca-baseline/).
-
+The FHIR Canadian Baseline — the set of base FHIR profiles for Canada (the rough analogue of US Core), published by HL7 Canada's FHIR Implementation Work Group to improve interoperability across provinces and territories. Ref: [HL7 Canada — CA Baseline](https://github.com/HL7-Canada/ca-baseline). See [FHIR profiles & regulation: US & Canada](docs/02-interoperability/06-fhir-profiles-us-ca.md).
 ## CAQH
 Council for Affordable Quality Healthcare — a non-profit that maintains shared provider-credentialing data and operating standards used by payers. Ref: [caqh.org](https://www.caqh.org/).
 
@@ -34,7 +33,7 @@ California Consumer Privacy Act (as amended by the CPRA) — California's broad 
 A standard for embedding Clinical Decision Support into EHR workflows: the EHR fires a "hook" at a clinical event (e.g. `patient-view`) and a service returns cards (advice, links, or actions) shown to the clinician. Ref: [cds-hooks.org](https://cds-hooks.org/).
 
 ## Claims adjudication
-The real-time process a payer/PBM runs on a submitted claim — checking eligibility, applying formulary and pricing rules, running drug-utilization review, and computing the patient and plan responsibility — typically completing in under two seconds for pharmacy claims. Ref: [NCPDP](https://www.ncpdp.org/).
+The real-time process a payer/PBM runs on a submitted claim — checking eligibility, applying formulary and pricing rules, running drug-utilization review, and computing the patient and plan responsibility — typically completing in under two seconds for pharmacy claims. Ref: [NCPDP](https://ncpdp.org/).
 
 ## Clara
 NVIDIA's healthcare platform brand spanning its imaging, genomics (Parabricks), and medical-device (Holoscan) SDKs. Ref: [NVIDIA Clara](https://www.nvidia.com/en-us/clara/).
@@ -64,14 +63,17 @@ The FDA premarket pathway for a novel low-to-moderate-risk device that has no pr
 European Health Data Space — an EU regulation (entered into force March 2025; implementing acts due ~2027; first primary-use categories ~2029) creating a common framework for primary use (patient access/portability) and secondary use (research, policy) of health data, using FHIR-based exchange. Ref: [EHDS](https://health.ec.europa.eu/ehealth-digital-health-and-care/european-health-data-space-regulation-ehds_en).
 
 ## FAVES
-The ONC HTI-1 principle that decision-support/AI tools in certified health IT should be Fair, Appropriate, Valid, Effective, and Safe — with "source attributes" disclosed so users can judge this. Ref: [ONC HTI-1](https://www.healthit.gov/topic/laws-regulation-and-policy/health-data-technology-and-interoperability-certification-program).
+The quality frame ONC introduced with HTI-1 for decision-support/AI tools in certified health IT: Fair, Appropriate, Valid, Effective, and Safe. HTI-1 paired it with mandatory "source attribute" disclosure; the HTI-5 final rule (effective 28 December 2026) removed that requirement, so FAVES is now a voluntary yardstick rather than a certification obligation. Ref: [HTI-5 final rule](https://www.federalregister.gov/documents/2026/10/28/2026-21943/health-data-technology-and-interoperability-onc-deregulatory-actions-to-unleash-prosperity).
 
 ## HTI-1
-ONC's Health Data, Technology, and Interoperability "Algorithm Transparency" final rule (finalized 2023; certified-health-IT compliance from Jan 1, 2025) — introduces Predictive Decision Support Intervention transparency (source attributes, FAVES, risk management) and updates information blocking. Ref: [ONC HTI-1](https://www.healthit.gov/topic/laws-regulation-and-policy/health-data-technology-and-interoperability-certification-program).
+ONC's Health Data, Technology, and Interoperability final rule of 2023 (certified-health-IT compliance from 1 January 2025). It introduced Predictive Decision Support Intervention transparency (source attributes, FAVES, intervention risk management) and updated information blocking. Its source-attribute and risk-management requirements were removed by HTI-5 in 2026. Ref: [ONC — HTI-1](https://www.healthit.gov/topic/laws-regulation-and-policy/health-data-technology-and-interoperability-certification-program).
 
 ## Predictive DSI
-Predictive Decision Support Intervention — under ONC HTI-1, a model in certified health IT that produces a prediction, classification, or recommendation; subject to transparency (source attributes), FAVES, and intervention risk-management requirements. Ref: [ONC DSI criteria](https://www.healthit.gov/topic/laws-regulation-and-policy/health-data-technology-and-interoperability-certification-program).
+Predictive Decision Support Intervention — ONC's term (HTI-1) for a model in certified health IT that produces a prediction, classification, or recommendation. HTI-1 required source-attribute disclosure and intervention risk management for these; HTI-5 (effective 28 December 2026) removed both requirements. Ref: [HTI-5 final rule](https://www.federalregister.gov/documents/2026/10/28/2026-21943/health-data-technology-and-interoperability-onc-deregulatory-actions-to-unleash-prosperity).
 
+
+## HTI-5
+ONC's deregulatory final rule published 28 October 2026 and effective 28 December 2026. It removes 14 certification criteria and revises 7, including removal of the Decision Support Intervention source-attribute ("model card") and risk-management requirements that HTI-1 introduced; the information-blocking changes it had proposed were not finalized. Ref: [Federal Register — HTI-5](https://www.federalregister.gov/documents/2026/10/28/2026-21943/health-data-technology-and-interoperability-onc-deregulatory-actions-to-unleash-prosperity).
 ## EHR
 Electronic Health Record — the system of record clinicians use to manage patient records (Epic, Oracle Health/Cerner, MEDITECH). Modern EHRs expose FHIR APIs but still emit HL7v2. Ref: [HealthIT.gov — EHR](https://www.healthit.gov/faq/what-electronic-health-record-ehr).
 
@@ -91,7 +93,7 @@ Fast Healthcare Interoperability Resources — an HL7 standard for representing 
 A path-based expression language for navigating and extracting values from FHIR resources; the basis for defining columns in SQL-on-FHIR ViewDefinitions. Ref: [FHIRPath](https://hl7.org/fhirpath/).
 
 ## Formulary
-A payer's or PBM's list of covered drugs, organized into tiers that determine coverage and patient cost-share; formulary rules are applied during claims adjudication. Ref: [NCPDP Formulary & Benefit standard](https://www.ncpdp.org/).
+A payer's or PBM's list of covered drugs, organized into tiers that determine coverage and patient cost-share; formulary rules are applied during claims adjudication. Ref: [NCPDP Formulary & Benefit standard](https://ncpdp.org/).
 
 ## intended use statement
 The document naming a clinical AI model's target population, intended user, output form, and explicit out-of-scope uses — the anchor that every other regulated-AI artifact (risk file, validation plan, PCCP) derives its scope from. See [Regulated AI artifacts](docs/06-ai-ml/07-regulated-ai-artifacts.md).
@@ -109,7 +111,7 @@ Good Automated Manufacturing Practice (ISPE) — the risk-based framework for va
 General Data Protection Regulation — the EU's economy-wide data-protection law. Health data is a "special category" under Article 9, requiring both an Article 6 lawful basis and an Article 9 condition to process. Ref: [gdpr-info.eu](https://gdpr-info.eu/).
 
 ## NIST AI RMF
-The NIST AI Risk Management Framework (AI 100-1) — organizes AI risk work into four functions: Govern, Map, Measure, Manage. Its Generative AI Profile (AI 600-1, July 2024) layers GenAI-specific risks (confabulation, information integrity, data privacy, harmful bias) on top. Ref: [NIST AI RMF](https://nvlpubs.nist.gov/nistpubs/ai/nist.ai.100-1.pdf). See [AI risk & mitigation](docs/06-ai-ml/08-ai-risk-mitigation.md).
+The NIST AI Risk Management Framework (AI 100-1, 2023) — organizes AI risk work into four functions: Govern, Map, Measure, Manage. Its Generative AI Profile (AI 600-1, July 2024) layers GenAI-specific risks (confabulation, information integrity, data privacy, harmful bias) on top. NIST released a draft 2.0 update for comment on 9 December 2026; 1.0 remains the published version. Ref: [NIST AI RMF](https://www.nist.gov/itl/ai-risk-management-framework). See [AI risk & mitigation](docs/06-ai-ml/08-ai-risk-mitigation.md).
 
 ## proxy bias
 Bias introduced through the choice of target variable rather than the algorithm — the model faithfully predicts a measurable stand-in that diverges from the thing actually cared about, differently across subgroups. The landmark case (Obermeyer et al., Science 2019) used health care cost as a proxy for health need, understating illness in Black patients. See [AI risk & mitigation](docs/06-ai-ml/08-ai-risk-mitigation.md).
@@ -120,8 +122,11 @@ The NIST AI 600-1 term for a generative model producing fluent, confident, fabri
 ## automation bias
 The failure mode where a clinician defers to a model's output even when it is wrong; mitigated by surfacing confidence and rationale, human-factors testing, and avoiding single-number outputs presented as verdicts.
 
-## calibration
+## model calibration
 Whether a model's predicted probabilities match observed event frequencies — distinct from discrimination (AUROC, the ability to rank). A clinical risk score can discriminate well and still be dangerously miscalibrated, since clinicians act on the number itself. See [Machine learning on clinical data](docs/06-ai-ml/09-clinical-predictive-modeling.md).
+
+## silent mode
+Also "shadow mode" — running a clinical model on live, prospective data in the production pipeline while hiding its output from clinicians, to measure real-world performance before it can influence care. See [Machine learning on clinical data](docs/06-ai-ml/09-clinical-predictive-modeling.md).
 
 ## label leakage
 A feature that encodes the outcome and would not be available (with that value) at actual prediction time — e.g. a discharge disposition or post-diagnosis medication order. Produces excellent development performance and useless deployment performance; the dominant silent failure in clinical ML.
@@ -145,13 +150,16 @@ An adversarial-ML attack that perturbs an input (an image, signal, or text) at i
 An attack that corrupts training or retrieval data so a model learns or returns attacker-chosen behavior, including hidden backdoors. Provenance and an immutable raw data layer are core controls. See [AI security foundations](docs/06-ai-ml/11-ai-security-threat-modeling.md).
 
 ## OWASP Top 10 for LLM Applications
-OWASP's ranked list of the most critical LLM-application risks (2025 edition): prompt injection, sensitive information disclosure, supply chain, data and model poisoning, improper output handling, excessive agency, system prompt leakage, vector and embedding weaknesses, misinformation, and unbounded consumption. Ref: [OWASP GenAI](https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/).
+OWASP's ranked list of the most critical LLM-application risks — prompt injection, sensitive information disclosure, supply chain, poisoning, improper output handling, excessive agency and others. The 2026 edition (August 2026) re-ranked and renamed entries from the 2025 list, so cite the edition with any ID. Ref: [OWASP GenAI — LLM Top 10 2026](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/). See [AI security foundations](docs/06-ai-ml/11-ai-security-threat-modeling.md).
+
+## OWASP Top 10 for Agentic Applications
+OWASP's companion list (December 2025, ASI01–ASI10) for systems where a model plans, holds tools, keeps memory or talks to other agents — goal hijack, tool misuse, identity and privilege abuse, memory poisoning and more. Ref: [OWASP GenAI](https://genai.owasp.org/2025/12/09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/). See [AI security foundations](docs/06-ai-ml/11-ai-security-threat-modeling.md).
 
 ## NIST AI 100-2
 NIST's adversarial machine learning taxonomy and terminology of attacks and mitigations (2025 edition), classifying attacks by system type, lifecycle stage, attacker goal, capability, and knowledge. Ref: [NIST AI 100-2e2025](https://csrc.nist.gov/news/2025/nist-ai-100-2-adversarial-machine-learning-taxonom).
 
 ## MITRE ATLAS
-MITRE's ATT&CK-style knowledge base of adversary tactics, techniques, and real-world case studies for AI systems. Unrelated to the OHDSI "ATLAS" cohort tool used elsewhere in this book — always written "MITRE ATLAS" in full. Ref: [MITRE ATLAS](https://atlas.mitre.org/pdf-files/MITRE_ATLAS_Fact_Sheet.pdf).
+MITRE's ATT&CK-style knowledge base of adversary tactics, techniques, and real-world case studies for AI systems. Unrelated to the OHDSI "ATLAS" cohort tool used elsewhere in this book — always written "MITRE ATLAS" in full. Ref: [MITRE ATLAS](https://atlas.mitre.org/).
 
 ## GMLP
 Good Machine Learning Practice — guiding principles (FDA, Health Canada, UK MHRA) for developing safe, effective AI/ML medical devices; they map closely onto disciplined MLOps. Ref: [FDA — GMLP](https://www.fda.gov/medical-devices/software-medical-device-samd/good-machine-learning-practice-medical-device-development-guiding-principles).
@@ -172,13 +180,13 @@ An ambiguous industry term meaning either (a) a managed, FHIR-normalizing PaaS s
 AWS's managed FHIR R4 data store — REST API, Bulk Data export, SMART on FHIR, and integrated analytics; HIPAA-eligible. Ref: [AWS HealthLake](https://aws.amazon.com/healthlake/).
 
 ## HealthOmics
-AWS's managed genomics service: purpose-built sequence/reference/variant/annotation stores plus a workflow engine (Nextflow/WDL/CWL) with built-in provenance. Ref: [AWS HealthOmics](https://aws.amazon.com/healthomics/).
+AWS's managed genomics service: sequence and reference stores plus a workflow engine (Nextflow/WDL/CWL) with built-in provenance. Its variant and annotation stores have been closed to new customers since 7 November 2025; AWS points new builds to S3 Tables (managed Apache Iceberg). Ref: [AWS HealthOmics](https://aws.amazon.com/healthomics/) · [variant store availability change](https://docs.aws.amazon.com/omics/latest/dev/variant-store-availability-change.html).
 
 ## RLS
 Record Locator Service — the core component of a federated HIE: an index answering "which participants likely hold data on this patient" via patient matching, without the HIE storing any clinical data itself. See [HIE architecture](docs/08-integration/06-hie-architecture.md).
 
 ## Carequality
-A trust framework connecting many HIEs and networks under a common set of technical and legal requirements, predating and now participating in TEFCA. Ref: [Carequality](https://carequality.org/). See [HIE architecture](docs/08-integration/06-hie-architecture.md).
+A US trust framework connecting many HIEs and vendor networks under common technical and legal requirements. It predates TEFCA and is a separate framework, not itself a QHIN. Ref: [Carequality](https://carequality.org/). See [HIE architecture](docs/08-integration/06-hie-architecture.md).
 
 ## CommonWell Health Alliance
 An EHR-vendor-driven health information network enabling patient lookup and record retrieval across participating vendors' installed bases. Ref: [CommonWell](https://www.commonwellalliance.org/). See [HIE architecture](docs/08-integration/06-hie-architecture.md).
@@ -273,14 +281,14 @@ An open standard for emitting lineage events from heterogeneous pipeline tools (
 ## W3C PROV
 A W3C data model for representing provenance — the origin, derivation, and attribution of data — in a tool-agnostic, general form. Ref: [W3C PROV](https://www.w3.org/TR/prov-overview/).
 
-## CDC
-Change Data Capture — an integration pattern that tails a source database's transaction log (the Debezium pattern is the common open-source reference) and turns every row change into an event, rather than waiting for the source system to emit one. Captures everything, including what a source's HL7v2/FHIR interface was never configured to message — but exposes the raw internal schema and requires database-level access, so it needs a transformation layer downstream and is a last resort, not a default. See [Event-driven & real-time architecture on modern infra](docs/08-integration/09-event-streaming-modern-infra.md).
+## Change Data Capture
+Change Data Capture (often abbreviated CDC) — an integration pattern that tails a source database's transaction log (the Debezium pattern is the common open-source reference) and turns every row change into an event, rather than waiting for the source system to emit one. Captures everything, including what a source's HL7v2/FHIR interface was never configured to message — but exposes the raw internal schema and requires database-level access, so it needs a transformation layer downstream and is a last resort, not a default. See [Event-driven & real-time architecture on modern infra](docs/08-integration/09-event-streaming-modern-infra.md).
 
 ## schema registry
 A service (Confluent Schema Registry, AWS Glue Schema Registry) that enforces a versioned event-payload contract (Avro/Protobuf/JSON Schema) at write time, rejecting incompatible producer changes before they reach a consumer — the event-stream analogue of a data contract. See [Event-driven & real-time architecture on modern infra](docs/08-integration/09-event-streaming-modern-infra.md).
 
 ## SubscriptionTopic
-A FHIR R5 (backported to R4B) resource defining a well-known category of change (e.g. "new laboratory Observations"), server-defined and tested, that a client's `Subscription` references instead of inventing its own filter criteria — the fix for R4's fragile, criteria-based subscription model. See [FHIR version migration](docs/02-interoperability/15-fhir-version-migration.md) and [Event-driven & real-time architecture on modern infra](docs/08-integration/09-event-streaming-modern-infra.md).
+A FHIR R5 resource (usable on R4 and R4B through the [Subscriptions R5 Backport IG](https://build.fhir.org/ig/HL7/fhir-subscription-backport-ig/)) defining a well-known category of change (e.g. "new laboratory Observations"), server-defined and tested, that a client's `Subscription` references instead of inventing its own filter criteria — a more predictable model than R4's original criteria-based subscriptions. See [FHIR version migration](docs/02-interoperability/15-fhir-version-migration.md) and [Event-driven & real-time architecture on modern infra](docs/08-integration/09-event-streaming-modern-infra.md).
 
 ## ontology
 A formal, machine-interpretable definition of classes and the relations between them, with logic that supports inference (e.g. SNOMED CT, Human Phenotype Ontology, Gene Ontology, DUO) — distinct from a terminology (codes and labels), a knowledge graph (populated instances), and a data model (storage/exchange schema). See [Building knowledge graphs & ontologies](docs/05-data-platforms/09-knowledge-graphs-ontologies.md).
@@ -322,13 +330,13 @@ Minimal Lower Layer Protocol — the TCP framing that wraps HL7v2 messages betwe
 The practice of reproducible model training, versioned artifacts, controlled deployment, and continuous monitoring (drift) for production ML; for clinical AI it also carries regulatory traceability. Ref: [Google — MLOps](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning).
 
 ## MONAI
-Medical Open Network for AI — an open-source PyTorch framework for medical-imaging deep learning (co-developed with NVIDIA); MONAI Deploy packages models for clinical use. Ref: [monai.io](https://monai.io/).
+Medical Open Network for AI — an open-source PyTorch framework for medical-imaging deep learning (co-developed with NVIDIA); MONAI Deploy packages models for clinical use. Ref: [Project MONAI](https://project-monai.github.io/).
 
 ## MRN
 Medical Record Number — the unique patient identifier assigned by a healthcare organisation; one of the 18 HIPAA Safe Harbor identifiers.
 
 ## NCPDP
-National Council for Prescription Drug Programs — the standards body for pharmacy transactions; its Telecommunication (D.0) and Formulary & Benefit standards govern pharmacy claims and PBM messaging. Ref: [ncpdp.org](https://www.ncpdp.org/).
+National Council for Prescription Drug Programs — the standards body for pharmacy transactions; its Telecommunication (D.0) and Formulary & Benefit standards govern pharmacy claims and PBM messaging. Ref: [ncpdp.org](https://ncpdp.org/).
 
 ## NFR
 Non-Functional Requirement — a measurable requirement for *how well* a system performs (availability, latency, security, cost, compliance); NFRs drive most architecture. Ref: [arc42 — quality requirements](https://docs.arc42.org/section-10/).
@@ -343,10 +351,10 @@ National Institute of Standards and Technology — US agency publishing cybersec
 NVIDIA's supported software runtime for deploying its AI/HLS stack consistently across cloud GPUs and on-prem DGX/HGX systems. Ref: [NVIDIA AI Enterprise](https://www.nvidia.com/en-us/data-center/products/ai-enterprise/).
 
 ## OMOP CDM
-Observational Medical Outcomes Partnership Common Data Model — a standardised schema (current v5.4) for observational health data that enables cross-institution analytics and RWE; maintained by the OHDSI community. Ref: [OMOP CDM](https://ohdsi.github.io/CommonDataModel/).
+Observational Medical Outcomes Partnership Common Data Model — a standardised schema (current v5.5, released August 2026 and additive over v5.4) for observational health data that enables cross-institution analytics and RWE; maintained by the OHDSI community. Ref: [OMOP CDM](https://ohdsi.github.io/CommonDataModel/).
 
 ## ONC
-Office of the National Coordinator for Health IT (now ASTP/ONC) — the US agency regulating certified EHR technology; § 170.315(g)(10) requires a SMART on FHIR API. Ref: [healthit.gov](https://www.healthit.gov/).
+Office of the National Coordinator for Health IT — the US agency regulating certified health IT; § 170.315(g)(10) requires a standardized FHIR API with SMART App Launch. It was styled "ASTP/ONC" from July 2024 until HHS restored the single name ONC on 31 March 2026. Ref: [healthit.gov](https://www.healthit.gov/).
 
 ## Parabricks
 NVIDIA's GPU-accelerated suite for genomics secondary analysis (GATK, DeepVariant) — a 30x genome in ~10 minutes (up to 107x acceleration with multiple GPUs), free for research via NGC with a licensed NVIDIA AI Enterprise support tier; narrower functionality than DRAGEN but typically cheaper at scale. Ref: [NVIDIA Parabricks](https://www.nvidia.com/en-us/clara/genomics/).
@@ -355,7 +363,7 @@ NVIDIA's GPU-accelerated suite for genomics secondary analysis (GATK, DeepVarian
 Pharmacy Benefit Manager — an organisation that administers prescription-drug benefits for payers: it runs real-time claims adjudication, manages the formulary, negotiates rebates, and processes payments. Ref: [CMS — Part D](https://www.cms.gov/medicare/coverage/prescription-drug-coverage).
 
 ## PCCP
-Predetermined Change Control Plan — an FDA-reviewed plan (final guidance Dec 2024) that pre-specifies permitted changes to an AI/ML device and how they're validated, so conforming changes ship without a new submission. Ref: [FDA — PCCP](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/marketing-submission-recommendations-predetermined-change-control-plan-artificial-intelligence).
+Predetermined Change Control Plan — an FDA-reviewed plan (final guidance December 2024, reissued August 2025) that pre-specifies permitted changes to an AI/ML device and how they're validated, so conforming changes ship without a new submission. Ref: [FDA — PCCP](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/marketing-submission-recommendations-predetermined-change-control-plan-artificial-intelligence).
 
 ## PHI
 Protected Health Information — individually identifiable health information held by a covered entity or business associate; HIPAA defines 18 identifiers whose presence makes data PHI. Ref: [HHS — PHI / de-identification](https://www.hhs.gov/hipaa/for-professionals/privacy/special-topics/de-identification/index.html).
@@ -382,10 +390,10 @@ Personal Information Protection and Electronic Documents Act — Canada's federa
 Premarket Approval — the FDA's most rigorous pathway, for high-risk (Class III) devices, requiring clinical evidence of safety and effectiveness. Ref: [FDA — PMA](https://www.fda.gov/medical-devices/premarket-submissions-selecting-and-preparing-correct-submission/premarket-approval-pma).
 
 ## Prior Authorization
-A payer/PBM requirement that certain drugs or services be approved before they are covered; a major source of administrative burden that FHIR-based APIs (CMS, Da Vinci) aim to streamline. Ref: [CMS — Prior Authorization](https://www.cms.gov/priorities/key-initiatives/burden-reduction/interoperability/policies-and-technology/electronic-prior-authorization).
+A payer/PBM requirement that certain drugs or services be approved before they are covered; a major source of administrative burden that FHIR-based APIs (CMS, Da Vinci) aim to streamline. Ref: [CMS — Prior Authorization](https://www.cms.gov/newsroom/fact-sheets/cms-interoperability-prior-authorization-final-rule-cms-0057-f).
 
 ## PS-CA
-Pan-Canadian Patient Summary — Canada Health Infoway's FHIR specification (based on the International Patient Summary) for a standardized snapshot of a person's essential health information across care settings. Ref: [Infoway — PS-CA](https://www.infoway-inforoute.ca/en/component/edocman/resources/interoperability/patient-summary).
+Pan-Canadian Patient Summary — Canada Health Infoway's FHIR specification (based on the International Patient Summary) for a standardized snapshot of a person's essential health information across care settings. Ref: [Canada Health Infoway](https://www.infoway-inforoute.ca/en/).
 
 ## Quebec Law 25
 Quebec's modernized private-sector privacy law, introducing GDPR-like obligations (explicit consent, breach reporting, privacy impact assessments). Ref: [CAI Québec](https://www.cai.gouv.qc.ca/).
@@ -433,10 +441,10 @@ An HL7 specification (SQL on FHIR v2) for defining portable, tabular projections
 Total Cost of Ownership — the full lifetime cost of a system: build + run + opportunity cost; in HLS, run cost (managed FHIR, genomics, imaging egress) is the common surprise. Ref: [AWS — TCO](https://aws.amazon.com/tco-calculator/).
 
 ## QHIN
-Qualified Health Information Network — a network accredited by TEFCA's Recognized Coordinating Entity to exchange data with other QHINs under the Common Agreement; a health system reaches TEFCA by participating in a QHIN (usually via its HIE or EHR vendor), not by connecting to TEFCA directly. See [USCDI, information blocking & TEFCA: operational labs](docs/02-interoperability/16-uscdi-tefca-labs.md).
+Qualified Health Information Network — a network designated by TEFCA's Recognized Coordinating Entity to exchange data with other QHINs under the Common Agreement; a health system reaches TEFCA by participating in a QHIN (usually via its HIE or EHR vendor), not by connecting to TEFCA directly. See [USCDI, information blocking & TEFCA: operational labs](docs/02-interoperability/16-uscdi-tefca-labs.md).
 
 ## RCE
-Recognized Coordinating Entity — the organization (currently The Sequoia Project) that administers TEFCA's Common Agreement and accredits QHINs. Ref: [RCE](https://rce.sequoiaproject.org/).
+Recognized Coordinating Entity — the organization (currently The Sequoia Project) that administers TEFCA's Common Agreement and designates QHINs. Ref: [RCE](https://rce.sequoiaproject.org/) · [designated QHINs](https://rce.sequoiaproject.org/designated-qhins/).
 
 ## TEFCA
 Trusted Exchange Framework and Common Agreement — the US framework (now in production via Qualified Health Information Networks) for nationwide health information exchange, increasingly FHIR-based. Ref: [TEFCA / RCE](https://rce.sequoiaproject.org/).
@@ -454,7 +462,7 @@ Databricks' unified governance layer for data and AI assets: column/row-level ac
 The FHIR Implementation Guide defining the minimum data elements and profiles (aligned to USCDI) for US interoperability; required for ONC-certified EHRs. Ref: [US Core IG](https://www.hl7.org/fhir/us/core/).
 
 ## USCDI
-United States Core Data for Interoperability — the standardized set of health data classes/elements EHRs must support; versions advance regularly (v5 in 2024, v6 in 2025). US Core implements USCDI in FHIR. Ref: [USCDI](https://www.healthit.gov/isp/united-states-core-data-interoperability-uscdi).
+United States Core Data for Interoperability — the standardized set of health data classes/elements EHRs must support; v3 is the certification baseline since 1 January 2026; newer versions (v6, 2025; v7, July 2026) can be adopted voluntarily through SVAP. US Core implements USCDI in FHIR. Ref: [USCDI](https://www.healthit.gov/isp/united-states-core-data-interoperability-uscdi).
 
 ## ViewDefinition
 The SQL-on-FHIR artifact that defines a single tabular view over one FHIR resource type using FHIRPath for columns, filters, and unnesting; runnable via `$viewdefinition-run`/`-export` to CSV/NDJSON/Parquet. Ref: [SQL on FHIR — ViewDefinition](https://sql-on-fhir.org/ig/).
@@ -469,7 +477,7 @@ Whole Genome Sequencing — determining the complete DNA sequence of a genome; ~
 The FDA regulation governing electronic records and electronic signatures in regulated industries, requiring audit trails, validation, and access controls. Ref: [21 CFR Part 11](https://www.ecfr.gov/current/title-21/chapter-I/subchapter-A/part-11).
 
 ## 42 CFR Part 2
-US federal regulation protecting substance-use-disorder treatment records; a 2024 final rule (compliance required Feb 2026) substantially aligned it with HIPAA — single TPO consent, HIPAA redisclosure and breach-notification rules apply, and segmentation is no longer mandatory. Ref: [HHS — 42 CFR Part 2 Final Rule](https://www.hhs.gov/hipaa/for-professionals/regulatory-initiatives/fact-sheet-42-cfr-part-2-final-rule/index.html).
+US federal regulation protecting substance-use-disorder treatment records. A 2024 final rule (compliance required February 2026) aligned much of it with HIPAA — a single consent for treatment, payment and operations, and HIPAA breach notification — but Part 2-specific protections remain: a notice must accompany each consented disclosure, records cannot be used in proceedings against the patient, and SUD counseling notes need separate consent. It does not restrict a patient's access to their own record. Ref: [HHS — 42 CFR Part 2 Final Rule](https://www.hhs.gov/hipaa/for-professionals/regulatory-initiatives/fact-sheet-42-cfr-part-2-final-rule/index.html).
 
 ## 510(k)
 The FDA premarket pathway for a device substantially equivalent to a legally-marketed predicate; the route most AI/ML devices take. Ref: [FDA — 510(k)](https://www.fda.gov/medical-devices/premarket-submissions-selecting-and-preparing-correct-submission/premarket-notification-510k).
@@ -505,7 +513,7 @@ minimal Common Oncology Data Elements — an HL7 FHIR Implementation Guide (driv
 International Classification of Diseases for Oncology, 3rd edition — codes cancer **topography** (site) and **morphology** (histology/behavior); used by pathology and cancer registries, distinct from ICD-10. Ref: [WHO ICD-O](https://www.who.int/standards/classifications/other-classifications/international-classification-of-diseases-for-oncology).
 
 ## TNM staging
-The AJCC/UICC cancer staging system — Tumor (T), Nodes (N), Metastasis (M) combined into a stage group; has clinical and pathologic variants and is part of USCDI. Ref: [AJCC](https://www.facs.org/quality-programs/cancer-programs/american-joint-committee-on-cancer/).
+The AJCC/UICC cancer staging system — Tumor (T), Nodes (N), Metastasis (M) combined into a stage group; has clinical and pathologic variants; staging elements sit in [USCDI+ Cancer](https://isp.healthit.gov/uscdi-data-class/cancer-care), not in core USCDI. Ref: [AJCC](https://www.facs.org/quality-programs/cancer-programs/american-joint-committee-on-cancer/).
 
 ## NAACCR
 North American Association of Central Cancer Registries — maintains the data dictionary and transmission standard for mandated reporting to central cancer registries (annual versions). Ref: [naaccr.org](https://www.naaccr.org/).
@@ -532,13 +540,13 @@ Data Use Ontology — a GA4GH standard for machine-readable encoding of a datase
 A large genomics initiative (e.g. 1000 Genomes, Genomics England 100,000 Genomes Project, All of Us, Matchmaker Exchange) that supplies real requirements and pilots a GA4GH standard before broad adoption — the discipline that keeps GA4GH standards grounded in actual deployments. Ref: [GA4GH Driver Projects](https://www.ga4gh.org/how-we-work/driver-projects/).
 
 ## RefGet
-A GA4GH standard for retrieving a reference sequence by a checksum-based identifier instead of a filename or loosely-versioned label, removing ambiguity about which exact reference build a coordinate is relative to. Ref: [RefGet](https://www.ga4gh.org/product/refget/). See [Genomics data standards & GA4GH](docs/07-genomics/04-genomics-data-standards.md).
+A GA4GH standard for retrieving a reference sequence by a checksum-based identifier instead of a filename or loosely-versioned label, removing ambiguity about which exact reference build a coordinate is relative to. Ref: [RefGet](https://www.ga4gh.org/product/refget-sequences/). See [Genomics data standards & GA4GH](docs/07-genomics/04-genomics-data-standards.md).
 
 ## Crypt4GH
-A GA4GH file-encryption standard for genomic files at rest and in transit, used by archives like the European Genome-phenome Archive (EGA) so an archive operator doesn't need plaintext access to be a trusted party. Ref: [Crypt4GH](https://www.ga4gh.org/product/crypt4gh/).
+A GA4GH file-encryption standard for genomic files at rest and in transit, used by archives like the European Genome-phenome Archive (EGA) so an archive operator doesn't need plaintext access to be a trusted party. Ref: [Crypt4GH](https://samtools.github.io/hts-specs/crypt4gh.pdf).
 
-## WES
-Workflow Execution Service — a GA4GH common REST API for submitting and monitoring a workflow run regardless of the underlying engine (Cromwell, Toil, Arvados), sitting above CWL/WDL/Nextflow. Ref: [GA4GH WES](https://www.ga4gh.org/product/workflow-execution-service-wes/). See [Genomics data standards & GA4GH](docs/07-genomics/04-genomics-data-standards.md).
+## Workflow Execution Service
+Workflow Execution Service (WES; not to be confused with whole-exome sequencing) — a GA4GH common REST API for submitting and monitoring a workflow run regardless of the underlying engine (Cromwell, Toil, Arvados), sitting above CWL/WDL/Nextflow. Ref: [GA4GH WES](https://www.ga4gh.org/product/workflow-execution-service-wes/). See [Genomics data standards & GA4GH](docs/07-genomics/04-genomics-data-standards.md).
 
 ## TES
 Task Execution Service — a GA4GH common API for executing one containerized task on diverse compute backends, the portable layer underneath a workflow engine. Ref: [GA4GH TES](https://www.ga4gh.org/product/task-execution-service-tes/).
@@ -577,13 +585,16 @@ Academic Medical Center — a hybrid provider-and-research institution (a teachi
 Certified Professional in Healthcare Information and Management Systems — a HIMSS credential validating broad healthcare-IT management knowledge. Ref: [HIMSS CPHIMS](https://www.himss.org/certification/cphims).
 
 ## ASTP/ONC
-The Assistant Secretary for Technology Policy/Office of the National Coordinator for Health IT — ONC's name after a July 2024 HHS reorganization expanded its scope to technology, data, and AI policy; both "ONC" and "ASTP/ONC" appear in the wild. Ref: [ASTP/ONC](https://www.healthit.gov/).
+The name ONC carried from a July 2024 HHS reorganization (Assistant Secretary for Technology Policy/Office of the National Coordinator for Health IT) until 31 March 2026, when HHS restored the single name ONC. Documents from that period use "ASTP/ONC"; this book uses "ONC". Ref: [healthit.gov](https://www.healthit.gov/).
 
 ## EU AI Act
-The EU's cross-sector AI law. AI embedded in or acting as an MDR/IVDR-regulated medical device is automatically high-risk; obligations for such devices apply from August 2027 (a year later than standalone high-risk use cases). Ref: [EU AI Act](https://artificialintelligenceact.eu/).
+The EU's cross-sector AI law. AI that is, or is a safety component of, an MDR/IVDR device requiring third-party conformity assessment is high-risk. After Regulation (EU) 2026/1744 (in force 27 July 2026), high-risk obligations apply from 2 December 2027 for Annex III use cases and from 2 August 2028 for Annex I products such as medical devices. Ref: [EU AI Act](https://artificialintelligenceact.eu/). See [EU AI Act & global AI regulation](docs/06-ai-ml/06-eu-ai-act.md).
+
+## Digital Omnibus on AI
+Regulation (EU) 2026/1744, in force 27 July 2026, which amended the EU AI Act's timetable: high-risk obligations now apply from 2 December 2027 (Annex III use cases) and 2 August 2028 (Annex I products such as medical devices). Ref: [AI Act Article 113](https://artificialintelligenceact.eu/article/113/). See [EU AI Act & global AI regulation](docs/06-ai-ml/06-eu-ai-act.md).
 
 ## Gravity Project
-The HL7 FHIR accelerator that standardized Social Determinants of Health (SDOH) data — profiles on Condition/Observation/Goal/ServiceRequest, and the reason USCDI added SDOH data classes. Ref: [Gravity Project](https://www.hl7.org/about/gravity-project/). See [SDOH & health equity data](docs/02-interoperability/18-sdoh-health-equity.md).
+The HL7 FHIR accelerator that standardized Social Determinants of Health (SDOH) data — profiles on Condition/Observation/Goal/ServiceRequest, and the source of the SDOH data elements added in USCDI v2 (2021). Ref: [Gravity Project](https://thegravityproject.net/). See [SDOH & health equity data](docs/02-interoperability/18-sdoh-health-equity.md).
 
 ## PRAPARE
 Protocol for Responding to and Assessing Patients' Assets, Risks, and Experiences — a widely used, standardized SDOH screening instrument for primary care and community health center settings. Ref: [PRAPARE](https://prapare.org/). See [SDOH & health equity data](docs/02-interoperability/18-sdoh-health-equity.md).
@@ -622,7 +633,7 @@ The practice of pricing health-plan payment to enrollee health risk (via HCC cod
 An OHDSI HADES R package that validates a cohort definition before it is trusted in a study — checking incidence rate over time/across databases, index-event breakdown, and orphan concepts; run per site since the same definition can behave sanely at one site and not another. Ref: [Book of OHDSI](https://ohdsi.github.io/TheBookOfOhdsi/). See [OHDSI end-to-end](docs/05-data-platforms/06-ohdsi-study-package.md).
 
 ## HADES
-Health Analytics Data-to-Evidence Suite — the family of OHDSI R packages (CohortMethod, SelfControlledCaseSeries, PatientLevelPrediction, CaseControl) that perform observational analysis on OMOP CDM data, sharing a common target/comparator/outcome cohort framework. Ref: [OHDSI HADES](https://ohdsi.github.io/Hades/).
+Health Analytics Data-to-Evidence Suite — the family of OHDSI R packages (CohortMethod, SelfControlledCaseSeries, PatientLevelPrediction, EvidenceSynthesis) that perform observational analysis on OMOP CDM data, sharing a common target/comparator/outcome cohort framework. Ref: [OHDSI HADES packages](https://ohdsi.github.io/Hades/packages.html).
 
 ## empirical calibration
 The OHDSI technique of running an analysis pipeline against negative control outcomes (with no plausible causal link to the exposure) to measure a method's real systematic error on a given database, then using that distribution to recalibrate the real result's p-value and confidence interval. Ref: [EmpiricalCalibration](https://ohdsi.github.io/EmpiricalCalibration/). See [OHDSI end-to-end](docs/05-data-platforms/06-ohdsi-study-package.md).
@@ -631,7 +642,7 @@ The OHDSI technique of running an analysis pipeline against negative control out
 An outcome (or exposure) with no plausible causal relationship to what's being studied, used to detect and calibrate for residual bias in an observational analysis — its estimated effect should center on the null if the method is unbiased.
 
 ## Strategus
-An OHDSI convention/tool for bundling cohort definitions, an analysis specification, negative controls, and execution settings into one versioned R package that runs unchanged at any network site against its own OMOP CDM, returning only aggregate results. Ref: [OHDSI Strategus](https://ohdsi.github.io/Strategus/).
+An OHDSI R package that executes a study defined as a JSON analysis specification — cohort definitions, analysis modules, negative controls and execution settings — so the same specification runs unchanged at any network site against its own OMOP CDM, returning only aggregate results. Ref: [OHDSI Strategus](https://ohdsi.github.io/Strategus/).
 
 ## Da Vinci Project
 The HL7 FHIR accelerator producing implementation guides for payer-provider data exchange and value-based care — including HRex, CRD, DTR, PAS, CDex, DEQM (Gaps in Care), Risk Adjustment, and PDex. Ref: [HL7 Da Vinci](https://www.hl7.org/about/davinci/).
@@ -664,7 +675,7 @@ Pharmaceuticals and Medical Devices Agency — Japan's regulator for drugs and m
 Therapeutic Goods Administration — Australia's medical device and therapeutic goods regulator, covering software/AI-based medical devices via the ARTG register.
 
 ## MPI
-Master Patient Index (or EMPI — Enterprise MPI) — the system that reconciles patient identity across every source feeding a platform, using deterministic, probabilistic, or hybrid/AI-assisted matching to produce one golden record per patient. Ref: [ONC — patient matching](https://www.healthit.gov/topic/interoperability/patient-matching).
+Master Patient Index (or EMPI — Enterprise MPI) — the system that reconciles patient identity across every source feeding a platform, using deterministic, probabilistic, or hybrid/AI-assisted matching to produce one golden record per patient. Ref: [ONC — patient identity and record matching](https://www.healthit.gov/topic/patient-identity-and-patient-record-matching).
 
 ## NPI
 National Provider Identifier — the unique identifier assigned to every US healthcare provider (individual or organization), the canonical provider identifier to use in a data model instead of local system IDs or names.
@@ -685,7 +696,7 @@ Workflow Description Language — a workflow specification (not a combined engin
 Illumina's FPGA-accelerated secondary-analysis platform — processes a 30x genome in ~25 minutes versus 15+ hours CPU-only; broader clinical functionality (single-cell, pharmacogenomic star-allele calling) than GPU alternatives, but the license typically dominates cloud run cost. Ref: [Illumina DRAGEN](https://www.illumina.com/products/by-type/informatics-products/dragen-secondary-analysis.html).
 
 ## DNAnexus
-A managed, multi-cloud (AWS/GCP/Azure) genomics platform supporting WDL/CWL/Nextflow execution with its own workflow interpreter; HIPAA/GDPR/ISO 27001/SOC 2 certified and powers the UK Biobank Research Analysis Platform. Ref: [dnanexus.com](https://www.dnanexus.com/).
+A managed genomics platform available on AWS, Azure and Oracle Cloud regions supporting WDL/CWL/Nextflow execution with its own workflow interpreter; HIPAA/GDPR/ISO 27001/SOC 2 certified and powers the UK Biobank Research Analysis Platform. Ref: [dnanexus.com](https://www.dnanexus.com/) · [regions](https://documentation.dnanexus.com/developer/api/regions).
 
 ## CRAM
 A reference-based, compressed alternative to BAM for aligned sequencing reads — typically 30-60% smaller than the equivalent BAM by storing differences from a reference genome rather than full sequences; requires the exact reference used for compression to be retained for decompression.
@@ -703,16 +714,16 @@ The clinical-safety failure mode where high false-alarm rates from monitoring/CD
 Model Context Protocol — an open protocol (Anthropic, Nov 2024; donated to the Linux Foundation's Agentic AI Foundation, Dec 2025) standardizing how AI agents discover and call external tools and data sources; the "agent-facing contract" that sits above FHIR's "system-facing contract" in an AI-agent-over-FHIR architecture. Ref: [modelcontextprotocol.io](https://modelcontextprotocol.io/). See [AI agents on FHIR](docs/02-interoperability/14-ai-agents-on-fhir.md).
 
 ## R4B
-An interim, additive-only FHIR release (2022) sitting between R4 and R5 — it introduced topic-based Subscriptions and a few new resources without breaking or reshaping anything in R4. See [FHIR version migration & compatibility](docs/02-interoperability/15-fhir-version-migration.md).
+An interim FHIR release (4.3.0, 2022) between R4 and R5. It is compatible with R4 for most resources but not strictly additive: it replaced the medication-definition and evidence resources and added types such as CodeableReference. Ref: [HL7 — R4B explained](https://hl7.org/fhir/R4B/r4b-explanation.html). See [FHIR version migration & compatibility](docs/02-interoperability/15-fhir-version-migration.md).
 
 ## CodeableReference
-A FHIR R5 data type that merges what R4 modeled as two separate elements (a `CodeableConcept` and a `Reference`, e.g. `MedicationRequest.reasonCode`/`reasonReference`) into one field that can hold either — a common source of silent breakage when migrating R4 code to R5. See [FHIR version migration & compatibility](docs/02-interoperability/15-fhir-version-migration.md).
+A FHIR data type (introduced in R4B, used widely in R5) that merges what R4 modeled as two separate elements (a `CodeableConcept` and a `Reference`, e.g. `MedicationRequest.reasonCode`/`reasonReference`) into one field that can hold either — a common source of silent breakage when migrating R4 code to R5. See [FHIR version migration & compatibility](docs/02-interoperability/15-fhir-version-migration.md).
 
 ## PKCE
-Proof Key for Code Exchange — the OAuth extension (mandatory for public clients, baked into OAuth 2.1) that lets a browser/mobile app complete the authorization-code flow without a client secret it cannot safely hold: it sends a hashed `code_challenge` and proves possession of the `code_verifier` at token exchange. See [Building a SMART on FHIR app](docs/08-integration/08-building-smart-app.md).
+Proof Key for Code Exchange — the OAuth extension (baked into OAuth 2.1, and required for every app by SMART App Launch v2) that lets a browser/mobile app complete the authorization-code flow without a client secret it cannot safely hold: it sends a hashed `code_challenge` and proves possession of the `code_verifier` at token exchange. See [Building a SMART on FHIR app](docs/08-integration/08-building-smart-app.md).
 
 ## public client
-An OAuth/SMART client that cannot keep a secret (a browser SPA or mobile app, where an embedded secret is extractable from shipped code) and therefore authenticates via PKCE rather than a client secret — as opposed to a confidential client with a server-side secret. See [Building a SMART on FHIR app](docs/08-integration/08-building-smart-app.md).
+An OAuth/SMART client that cannot keep a secret (a browser SPA or mobile app, where an embedded secret is extractable from shipped code) and therefore relies on PKCE alone — as opposed to a confidential client, which uses PKCE plus a server-side secret or key. See [Building a SMART on FHIR app](docs/08-integration/08-building-smart-app.md).
 
 ## LLM gateway
 A single mediation point every model call routes through, applying API-gateway concerns (routing, fallback, caching, rate/cost limits, central audit) to LLM traffic — and, in HLS, the enforcement point for the PHI-safe inference boundary. See [Building a production GenAI application for HLS](docs/06-ai-ml/10-genai-app-stack.md).
@@ -725,3 +736,28 @@ Boundary checks on a GenAI application's input (PHI detection, prompt-injection 
 
 ## OAuth 2.1
 The consolidated OAuth authorization framework (folding in security best practices like mandatory PKCE) that both SMART on FHIR and the MCP Authorization specification build on — the client/authorization-server split an SA should recognize as the same pattern in both contexts.
+
+## Cortex Guard
+A Snowflake Cortex option that filters harmful or unsafe content from LLM responses. It is a content-safety filter, not a PHI/PII control — it does not detect or redact identifiers, which needs separate redaction and access controls. Ref: [Snowflake — AI_COMPLETE](https://docs.snowflake.com/en/sql-reference/functions/ai_complete-single-string). See [Snowflake for HLS](docs/04-cloud-platforms/05-snowflake.md).
+
+## Gemini platform
+Google Cloud's machine-learning and generative-AI platform — the product long known as Vertex AI, renamed Gemini Enterprise Agent Platform in April 2026 and shown in Google's documentation as "Gemini platform" as of December 2026. Ref: [Google Cloud docs](https://docs.cloud.google.com/gemini/platform/machine-learning). See [GCP for HLS](docs/04-cloud-platforms/02-gcp.md).
+
+## Open Integration Engine
+The open-source (MPL-2.0) community fork of Mirth Connect, created after NextGen moved Mirth Connect to a commercial-only licence from version 4.6. Ref: [Open Integration Engine](https://github.com/OpenIntegrationEngine/engine).
+
+## limited data set
+PHI with 16 categories of direct identifiers removed (dates and some geography may remain) that a covered entity may disclose for research, public health or health care operations under a data use agreement — a middle path between identifiable PHI and de-identified data. Ref: [45 CFR 164.514(e)](https://www.ecfr.gov/current/title-45/section-164.514). See [De-identification & consent](docs/03-compliance/04-deidentification-consent.md).
+
+## FTC Health Breach Notification Rule
+The US rule (16 CFR Part 318) that imposes breach-notification duties on vendors of personal health records and health apps that are not covered by HIPAA. Ref: [16 CFR Part 318](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-318). See [Which compliance regime applies?](docs/03-compliance/06-compliance-decision-guide.md).
+
+## APPI
+Japan's Act on the Protection of Personal Information — the country's general privacy law, enforced by the Personal Information Protection Commission; health data is "special care-required" personal information. Ref: [PPC — laws](https://www.ppc.go.jp/en/legal/). See [Regional compliance](docs/03-compliance/05-regional-compliance.md).
+
+## predicate rule
+The underlying FDA regulation (for example GLP, GCP or GMP rules) that requires a record to be kept or signed; 21 CFR Part 11 then sets the conditions for keeping that record or signature electronically. See [GxP & 21 CFR Part 11](docs/03-compliance/02-gxp-part11.md).
+
+## MyCSF
+HITRUST's assessment platform, where an organization scopes an assessment, scores requirement statements, attaches evidence and requests inheritance of controls from a certified provider under the Shared Responsibility Matrix. Ref: [HITRUST — shared responsibility and inheritance](https://hitrustalliance.net/shared-responsibility-and-inheritance-program). See [HITRUST evidence pack lab](docs/03-compliance/08-hitrust-evidence-lab.md).
+

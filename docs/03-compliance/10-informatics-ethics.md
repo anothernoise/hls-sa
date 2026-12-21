@@ -1,6 +1,6 @@
 # Ethics in health informatics & AI
 
-> _Last reviewed: 2026-07-16 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -9,6 +9,7 @@ After this chapter you will be able to:
 - Distinguish an ethics question from a compliance question, and recognize when a design is legal but wrong.
 - Apply the principle sets you will actually be cited in a health-AI review — bioethics' four principles and the WHO's six principles for AI in health.
 - Identify the organizational bodies that adjudicate these questions, and what an SA owes each of them.
+- Write a short ethics review record for a design, using a published case of algorithmic bias as the model.
 
 ## Legal and right are different questions
 
@@ -18,7 +19,11 @@ Everything else in Part 3 answers **"what must we do?"** — [HIPAA](./00-hipaa.
 do: **"what should we do?"** Those diverge more often than they sound like they should. Selling
 de-identified patient data to a data broker can be entirely HIPAA-compliant and still be the kind
 of decision that ends up in a newspaper. A sepsis model that performs worse for one demographic
-group breaks no law. Compliance is the floor, not the ceiling — and an SA who can only reason
+group may break no law where civil-rights rules do not reach it. Where they do, part of the ethics
+question has already become law: for US providers and plans that receive federal funds, the ACA
+Section 1557 rule (45 CFR 92.210) prohibits discrimination through patient care decision support
+tools and requires reasonable efforts to identify and mitigate that risk. Compliance is the floor,
+not the ceiling — and an SA who can only reason
 about the floor will eventually design something defensible in an audit and indefensible in front
 of the patients it affects.
 
@@ -37,8 +42,9 @@ into unaided — because no compliance checklist will flag it for you.
 
 ### Bioethics' four principles
 
-The framework clinicians and IRBs already reason in, so it is the vocabulary that lands in a
-hospital setting:
+The framework clinicians already reason in, so it is the vocabulary that lands in a hospital
+setting. (IRBs work from a close relative: the Belmont Report's respect for persons, beneficence
+and justice, which US human-subjects regulation at 45 CFR Part 46 puts into practice.)
 
 | Principle | Meaning | An informatics translation |
 | --- | --- | --- |
@@ -104,6 +110,45 @@ AI attracts the ethics conversation, but ordinary health IT raises most of the s
   study — and why proxy-variable bias gets its own treatment in
   [AI risk & mitigation](../06-ai-ml/08-ai-risk-mitigation.md).
 
+## Worked example: the cost-as-proxy algorithm
+
+A published case shows how a design can pass every compliance check and still fail the justice
+principle. Obermeyer and colleagues (*Science*, 2019) studied a widely used commercial algorithm
+that selected patients for extra care-management help. It predicted future **health care cost**
+as a stand-in for health need. Because unequal access to care means less money is spent on Black
+patients than on White patients with the same level of need, Black patients at a given risk score
+were considerably sicker. The authors estimated that removing the disparity would raise the
+share of Black patients receiving additional help from 17.7% to 46.5%.
+
+Nothing in that design was a privacy violation. The data use was ordinary health care operations.
+The error was a modelling choice: a convenient label that encoded unequal access to care. An
+ethics review record for the same proposal, written before build, could look like this:
+
+| Question | Finding | Design change |
+| --- | --- | --- |
+| What is the model for, and what does it actually predict? | Purpose: find patients with high health need. Label: next-year cost | Change the label to a measure of illness (for example active chronic conditions), or combine the two |
+| Justice: does performance hold across groups? | At equal scores, one group is sicker | Add a release gate: compare measured illness by group at each score decile |
+| Beneficence: who benefits from being selected? | Selection brings extra nursing support | Under-selection withholds a benefit, so false negatives matter more than false positives |
+| Accountability: who owns the outcome? | Vendor built it; health system deploys it | Name an accountable clinical owner; require subgroup evidence from the vendor |
+| Would a patient be surprised? | Yes: "my care depends on how much was spent on me" | Document the label choice and its rationale in the model record |
+| Does law now reach it? | For a Section 1557 covered entity, yes (45 CFR 92.210) | Record the identification and mitigation effort as compliance evidence |
+
+The record is one page. Its value is that the label question gets asked at design time, when
+changing it is cheap. See [clinical predictive modeling](../06-ai-ml/09-clinical-predictive-modeling.md)
+for the validation methods behind the release gate.
+
+## Where ethics review goes wrong
+
+- **Ethics as a late sign-off.** A committee that sees the design after build can only approve or
+  block. Bring the review record to the first architecture review.
+- **Principles without tests.** "We value equity" changes nothing. Each principle needs a check
+  with a threshold and an owner, as in the table above.
+- **Fairness metrics that conflict.** Different statistical definitions of fairness generally
+  cannot all be met at once. Choose one that fits the clinical use, and write down why.
+- **The committee as bottleneck.** If every change needs full review, teams route around it.
+  Agree tiers: what needs full review, what needs a notification, what needs nothing.
+- **Compliance standing in for ethics.** A privacy sign-off answers a different question.
+
 ## Where these decisions actually get made
 
 Ethics questions are adjudicated by real bodies with real authority, and an SA should know which
@@ -119,6 +164,15 @@ one applies before escalating:
 **AMIA** publishes a code of professional and ethical conduct for informatics professionals — the
 field's own statement that these obligations attach to the practitioner, not only to the
 institution.
+
+## Lab
+
+No lab repository is attached to this chapter. Use this self-contained exercise: a health system
+proposes to license de-identified encounter data to a pharmaceutical company for market research,
+and separately to use the same data to train a no-show prediction model that will decide which
+patients get double-booked appointment slots. For each proposal, fill in the six-row review record
+from the worked example. State which body should review it, which of the four bioethics principles
+is under most strain, and one design change that would reduce the concern.
 
 ## Design guidance
 
@@ -141,9 +195,16 @@ institution.
 2. What is the "accountability gap" in clinical AI, and why does it resolve to nobody by default?
 3. A model is 3% more accurate overall but performs measurably worse for one demographic group.
    Which principle does this violate, and why isn't aggregate accuracy a sufficient answer?
+4. In the cost-as-proxy case, where did the bias come from, and what design change addresses it?
+5. For which organisations has discrimination through clinical decision support tools moved from
+   an ethics question to a legal one, and under which rule?
+6. Name two ways an ethics review process fails even when a committee exists.
 
 ## Further reading
 
 - [WHO — Ethics and governance of artificial intelligence for health (2021)](https://www.who.int/publications/i/item/9789240029200) · [WHO — guidance on large multi-modal models (2024)](https://www.who.int/news/item/18-01-2024-who-releases-ai-ethics-and-governance-guidance-for-large-multi-modal-models)
+- [Obermeyer et al., "Dissecting racial bias in an algorithm used to manage the health of populations", Science 2019](https://pubmed.ncbi.nlm.nih.gov/31649194/)
+- [45 CFR 92.210 — nondiscrimination in the use of patient care decision support tools](https://www.ecfr.gov/current/title-45/section-92.210)
+- [The Belmont Report (HHS OHRP)](https://www.hhs.gov/ohrp/regulations-and-policy/belmont-report/index.html) · [45 CFR Part 46 — protection of human subjects](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-A/part-46)
 - [AMIA — code of professional and ethical conduct](https://amia.org/about-amia/code-professional-and-ethical-conduct)
 - [AI risk & mitigation](../06-ai-ml/08-ai-risk-mitigation.md) · [Regulated AI artifacts](../06-ai-ml/07-regulated-ai-artifacts.md) · [Consent management architecture](./09-consent-management-architecture.md)

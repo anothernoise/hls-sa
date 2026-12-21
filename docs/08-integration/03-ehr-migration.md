@@ -1,101 +1,248 @@
 # EHR migration & data conversion
 
-> _Last reviewed: 2026-07-03 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
-- Choose between big-bang and phased EHR cutover strategies and know when each fits.
-- Design a legacy-data-conversion and parallel-run plan that catches errors before go-live.
-- Name the failure modes that make EHR migrations one of the highest-risk SA engagements.
+- Choose between big-bang and phased EHR cutover and name the risk each one adds.
+- Scope a legacy-data conversion: what is converted discretely, what is abstracted by hand, and what stays in an archive.
+- Design conversion validation, dress rehearsals, cutover mechanics and downtime procedures that catch errors before clinicians meet them.
+- State what the published evidence does and does not show about safety and productivity after a transition.
 
 ## Why this is its own chapter
 
 [EHR integration](./00-ehr-integration.md) covers *ongoing* integration with a stable EHR.
-**Migration** — replacing one EHR with another, or one instance with a re-platformed one — is
-a different, higher-stakes problem: a fixed cutover date, irreversible data conversion, and
-clinicians who must be productive on day one. It is one of the highest-risk, highest-profile
-engagements an HLS SA runs, and a bad one produces real patient-safety incidents, not just
-schedule slips.
+**Migration** — replacing one EHR with another — is a different problem: a fixed cutover date,
+a data conversion that cannot be casually re-run once clinicians are charting in the new
+system, and a workforce that must be safe on day one. The architect owns less of it than the
+clinical and operational leads do, but owns the parts that fail silently: conversion,
+identity, interfaces, archive and downtime.
+
+## What the evidence says
+
+Be careful with war stories here; the published record is thinner and more mixed than vendor
+decks suggest.
+
+- A systematic review of 40 publications on EHR-to-EHR transitions (Miake-Lye et al., *J Gen
+  Intern Med* 2023) found mostly single-site studies. A difference-in-differences study of 17
+  hospitals in that review found no association between transition and 30-day mortality,
+  readmission, or the PSI-90 adverse-event composite. Other studies showed measures that dipped
+  and recovered: one health system saw diabetic blood-pressure control fall at go-live and
+  return to baseline in some regions only after 7 to 16 months.
+- A pediatric study in *JAMIA* (Whalen et al., 2018) saw voluntary medication-safety reports
+  rise about fivefold after a move from a home-grown EHR to a commercial one. Most were near
+  misses, possible-harm events did not rise, and volume was back to baseline by the third
+  month. The authors' lesson was to simulate workflows in the live environment before go-live,
+  not only in a test environment.
+- On productivity, all four pre-post studies in the review reported an immediate drop. One
+  specialty practice recovered by six months; emergency-department length of stay at one
+  system recovered by one year, and some volumes had not recovered when the study ended.
+- On data migration the review found no two sites using the same approach and very little
+  empirical evidence at all.
+
+The honest summary: catastrophe is not the norm, a temporary rise in errors and a
+productivity dip measured in months are, and nobody has published a validated recipe for
+conversion. Plan for months of recovery, not weeks.
 
 ## Big-bang vs phased cutover
 
 ```mermaid
 flowchart TB
-  Choice{"Cutover strategy"} --> BigBang & Phased
-  BigBang["Big-bang<br/>entire org switches in one weekend"] --> BBnote["Higher risk, faster overall timeline;<br/>fits smaller, single-site orgs"]
-  Phased["Phased<br/>module/site/department by module/site"] --> Pnote["Lower risk per phase, learn and<br/>adjust between phases; fits larger,<br/>multi-site organizations (10+ providers)"]
+  Choice{"Cutover strategy"}
+  Choice --> BigBang["Big-bang<br/>all sites and modules<br/>in one cutover window"]
+  Choice --> Phased["Phased<br/>by site, region or module<br/>over months"]
+  BigBang --> BBrisk["One record from day one<br/>Every defect appears at once"]
+  Phased --> Prisk["Lessons carry to the next wave<br/>Two records and temporary<br/>interfaces in between"]
 ```
 
-- **Big-bang** — the whole organization moves in one cutover window. Faster overall, but every
-  mistake is discovered in production, at scale, simultaneously.
-- **Phased** — roll out by site, department, or module, learning from each wave. Slower
-  end-to-end but each phase's failures are contained and inform the next. The right default
-  for larger, multi-site organizations.
+- **Big-bang** moves the whole organization in one window. There is one record from day one
+  and no interim interfaces, but every defect is found in production, everywhere, at once, and
+  support staff are spread across all sites.
+- **Phased** rolls out by site, region or module. Each wave's failures are contained and inform
+  the next. The cost is the **hybrid state**: for months some sites chart in the old system and
+  some in the new, so a patient who crosses sites has a split record, and the old and new
+  systems need temporary interfaces (ADT, orders, results, charges) that must be built, tested
+  and then thrown away. Phasing by *module* (for example ambulatory first, inpatient later)
+  creates the most of these.
+
+Neither is the safe option. Small single-site organizations usually cannot justify the interim
+interfaces; large multi-hospital systems usually cannot staff at-the-elbow support for every
+site in one weekend, so they phase by site or region.
+
+## Scoping the conversion
+
+Nobody converts everything. The usual decision is per data class, and it is a clinical
+decision with an architect in the room.
+
+| Data class | Typical treatment | Why |
+|---|---|---|
+| Demographics, identifiers, coverage | Automated load, matched through an [enterprise master patient index](../02-interoperability/13-patient-provider-identity.md) | The new system cannot register or bill without them |
+| Problems, allergies, medications, immunizations | Automated load of coded entries, then clinician reconciliation at the first encounter | Safety-critical, but local codes and free text do not map cleanly |
+| Lab results, vitals, documents, images | Load a defined look-back period as results or as documents; the rest stays in the archive | Volume is high and the value of old discrete data falls with age |
+| Future appointments, open referrals, standing orders | Automated load or rebuilt by scheduling and clinic staff before cutover | Needed on the first morning |
+| Active inpatient orders and medication administration | Re-entered by clinicians and pharmacists during the cutover window, then verified | In-flight state is too risky to convert blindly |
+| Everything else | Read-only archive, reachable from the new chart | Retention and access duties continue |
 
 ## The migration pipeline
 
 ```mermaid
-flowchart LR
-  Legacy["Legacy EHR"] --> Extract["Extract"]
-  Extract --> Map["Map & transform<br/>(codes, identifiers, structures)"]
-  Map --> Test1["Test migration #1<br/>(clinician validation)"]
-  Test1 --> Fix1["Fix mappings"]
-  Fix1 --> Test2["Test migration #2"]
-  Test2 --> Mock["Mock cutover<br/>(rehearse the actual weekend)"]
-  Mock --> Parallel["Parallel run<br/>(both systems live, compared)"]
-  Parallel --> GoLive["Go-live cutover"]
-  GoLive --> ReadOnly["Legacy kept read-only<br/>(6-24 months)"]
+flowchart TB
+  Extract["Extract from the legacy EHR"] --> Map["Map and transform<br/>codes, identifiers, structures"]
+  Map --> Load["Trial load into a<br/>non-production copy"]
+  Load --> Validate["Validate<br/>automated reconciliation<br/>and clinician chart review"]
+  Validate -->|"defects found"| Map
+  Validate -->|"exit criteria met"| Rehearse["Dress rehearsal<br/>full cutover run, timed"]
+  Rehearse --> Cutover["Cutover<br/>legacy read-only, final load,<br/>manual re-entry, go-live"]
+  Cutover --> Archive["Legacy archive<br/>and decommission"]
 ```
 
-- **Budget at least two full test migrations** before production cutover, with clinicians
-  validating the *content*, not just engineers validating that the job ran — a technically
-  successful ETL that silently drops a medication list is worse than a job that fails loudly.
-- **Parallel run matters more than teams expect.** A JAMIA study found medication-dosage
-  errors **doubled** during transitions that skipped adequate parallel testing — this is a
-  patient-safety control, not a nice-to-have.
-- **Mock cutovers** rehearse the actual go-live weekend (downtime windows, staff roles,
-  rollback triggers) so the real one isn't the first attempt.
-- **Keep the legacy system read-only** for 6–24 months (scaled to organization size) so any
-  gap discovered post-go-live can be reconciled against the source of truth.
+- **Run several trial conversions**, each against a fresh full extract, and track defects to
+  closure between them. Exit criteria are agreed up front, for example the unmapped-code rate
+  per domain and the number of open chart-review defects by severity.
+- **Validate content, not job status.** An ETL that finishes cleanly and silently drops a
+  medication list is worse than one that fails loudly.
+- **Dress rehearsals** run the real cutover sequence against the clock (extract, load,
+  validation, interface switch) so the downtime window is measured, not estimated.
 
-## What breaks (and how to design against it)
+### Why not run both systems in parallel?
 
-- **Missing labs, medications, allergies, or notes.** The most dangerous class of error —
-  a clinician acting on an incomplete history has no way to know what's missing. Mitigate with
-  clinician-led validation on every test migration, not just row-count checks.
-- **Incorrect code mappings.** Legacy local codes mapping to the target system's
-  [terminologies](../02-interoperability/03-terminologies.md) (or a different local scheme) is
-  exactly the terminology-mapping problem — track and report the unmapped-code rate, don't
-  silently drop what doesn't map.
-- **Duplicated or merged patients.** A migration is a large-scale identity-resolution event —
-  apply the [patient-matching](../02-interoperability/13-patient-provider-identity.md)
-  discipline explicitly, don't assume source MRNs line up.
-- **Productivity dip.** Budget a real, expected **10–25% temporary productivity decrease** in
-  the first 2–4 weeks post-go-live — plan staffing and go-live timing (never a Friday before a
-  holiday) around it, don't treat it as a surprise to manage reactively.
+"Parallel run" comes from finance systems, where two ledgers can be fed the same transactions
+and compared. It does not transfer to live clinical care. Two active EHRs mean every order,
+note and medication administration is entered twice, or worse, entered in one and assumed in
+the other; staff attention is split exactly when it is scarcest, and the two records diverge
+within hours. What replaces it is **conversion-validation reconciliation**: the legacy system
+goes read-only, and the converted data is compared with the source *before* anyone charts.
 
-## Architecture guidance
+### Worked example: a reconciliation check
 
-1. **Treat conversion as its own ETL pipeline** with the same rigor as any [data platform](../05-data-platforms/00-lakehouse-vs-warehouse.md)
-   build: staged, versioned, re-runnable, with data-quality gates before promotion.
-2. **Resolve identity once, explicitly** (see [patient & provider identity](../02-interoperability/13-patient-provider-identity.md))
-   rather than trusting that MRNs, names, or NPIs already line up across systems.
-3. **Make the parallel-run comparison automatic**, not manual spot-checks — diff key clinical
-   facts (active meds, allergies, problem list) between old and new systems continuously
-   during the parallel period.
-4. **Write the rollback plan before go-live**, with an explicit, pre-agreed trigger for
-   invoking it — deciding this live, under pressure, is how bad cutovers get worse.
+Row counts prove little. Compare clinical facts per patient. This query lists every active
+medication that exists in the legacy extract but not in the converted load, or the reverse,
+after both have been keyed to the new patient identifier and to
+[RxNorm](../02-interoperability/03-terminologies.md):
+
+```sql
+WITH legacy AS (
+  SELECT x.target_patient_id AS patient_id, m.rxnorm_code
+  FROM legacy_extract.active_medication AS m
+  JOIN conversion.patient_crosswalk AS x ON x.legacy_mrn = m.legacy_mrn
+),
+target AS (
+  SELECT patient_id, rxnorm_code
+  FROM target_load.active_medication
+)
+SELECT COALESCE(l.patient_id, t.patient_id)   AS patient_id,
+       COALESCE(l.rxnorm_code, t.rxnorm_code) AS rxnorm_code,
+       CASE WHEN t.patient_id IS NULL THEN 'missing_in_target'
+            ELSE 'unexpected_in_target' END    AS problem
+FROM legacy AS l
+FULL OUTER JOIN target AS t
+  ON t.patient_id = l.patient_id AND t.rxnorm_code = l.rxnorm_code
+WHERE l.patient_id IS NULL OR t.patient_id IS NULL;
+```
+
+Three things make it useful. A legacy medication with no RxNorm mapping has a null code, never
+joins, and so surfaces as `missing_in_target` instead of vanishing. An inner join to the
+crosswalk would hide patients who failed identity matching, so count those separately. And
+`unexpected_in_target` rows usually mean two legacy patients were merged into one. Run the
+same pattern for allergies, problems and immunizations, then give clinicians a sample of
+charts to review side by side, weighted toward complex patients (transplant, oncology,
+anticoagulation, pediatrics), because automated checks cannot see a dose that was mapped to
+the wrong unit of measure.
+
+## Cutover mechanics and downtime
+
+Cutover is a planned downtime. The ONC SAFER Guides (2025 edition, eight guides) include a
+Contingency Planning guide covering planned and unplanned EHR unavailability; use it as the
+checklist.
+
+1. **Freeze.** Build and configuration freeze on both systems; interface queues drained.
+2. **Legacy to read-only.** Clinical areas switch to downtime procedures: paper order and
+   administration forms, printed census and medication lists, a defined way to identify
+   patients and label specimens.
+3. **Final extract and load**, then the reconciliation checks above against the go/no-go
+   thresholds.
+4. **Manual re-entry.** Admitted patients' active orders are re-entered and independently
+   verified; medication reconciliation is done for each inpatient.
+5. **Interface switch.** Lab, pharmacy, imaging, device and HIE interfaces are re-pointed;
+   each is confirmed with a test message end to end.
+6. **Go/no-go**, against criteria written beforehand, with a named decision-maker.
+7. **Go-live** with a staffed command centre: one intake channel, triage by patient-safety
+   severity, at-the-elbow support on units, and a daily defect review.
+8. **Back-entry** of what was documented on paper during the downtime.
+
+The rollback plan has an expiry. Before clinicians chart in the new system, rollback means
+re-opening the legacy system. After a shift of new charting it means a second conversion in
+the opposite direction, which nobody has built. Say out loud when that point is.
+
+## Legacy archive and decommissioning
+
+The legacy system cannot simply be switched off. Records must stay available for care, for
+patient access requests, for release of information and for litigation holds. Retention
+periods come mostly from state law and vary; as a federal floor, the Medicare hospital
+Conditions of Participation require records to be kept at least five years
+(42 CFR 482.24(b)(1)). Keeping the old EHR licensed and patched for that long is expensive and
+a security liability, so the usual end state is a vendor-neutral **archive**: data extracted
+into a searchable store, launched in context from the new chart, with the same access controls
+and [audit logging](../03-compliance/00-hipaa.md) as the live record. Decommission the legacy
+system only after the archive has been validated against it and the contract terms for data
+extraction have been exercised.
+
+## What breaks
+
+- **Missing or altered clinical data.** A clinician cannot see what is not there. Mitigate
+  with per-fact reconciliation plus clinician review on every trial conversion.
+- **Code-mapping loss.** Local codes that do not map to a standard
+  [terminology](../02-interoperability/03-terminologies.md) are kept as text with the original
+  code, and the unmapped rate is reported. Nothing is dropped silently.
+- **Duplicate or overlaid patients.** A migration is a large identity-resolution event. An
+  overlay (two people in one chart) is the more dangerous error; tune matching to avoid it and
+  staff a manual review queue.
+- **Interfaces and decision support.** Order sets, alerts and interface mappings are rebuilt,
+  not converted. One study in the review saw drug-interaction alert volume rise sixfold after
+  transition until the alerts were tailored.
+- **Reporting continuity.** Quality measures and registries that span the cutover need a
+  [data platform](../05-data-platforms/00-lakehouse-vs-warehouse.md) that joins old and new
+  data, or trend lines break at go-live.
+
+## Lab
+
+No lab repository covers migration. A self-contained exercise:
+
+1. Take any two CSV extracts of a medication list keyed by patient (for example two exports of
+   [Synthea](https://github.com/synthetichealth/synthea) data), delete some rows from one, null
+   some codes, and merge two patients.
+2. Load both into DuckDB or SQLite and adapt the reconciliation query above.
+3. Confirm each injected defect appears under the expected `problem` value, then write the
+   go/no-go threshold you would defend for each.
+
+## Design guidance
+
+1. **Treat conversion as a versioned, re-runnable pipeline** with data-quality gates, not as a
+   one-off script.
+2. **Resolve identity first and explicitly**; every later check depends on the crosswalk.
+3. **Reconcile clinical facts, not row counts**, and automate it so it runs in minutes during
+   the cutover window.
+4. **Write go/no-go and rollback criteria before the rehearsal**, with the point of no return
+   named.
+5. **Budget the archive and the interim interfaces** in the business case; both are routinely
+   forgotten.
+6. **Plan for months of reduced throughput**, with reduced schedules and extra support, and
+   measure recovery instead of assuming it.
 
 ## Check yourself
 
-1. When would you choose a phased cutover over big-bang, and what do you trade for the lower per-phase risk?
-2. What did the JAMIA parallel-testing finding show, and why does it make parallel run a patient-safety control rather than a scheduling nicety?
-3. Why keep the legacy system read-only for months after go-live instead of decommissioning it immediately?
+1. What does a phased cutover cost that a big-bang cutover does not?
+2. Why is running two live EHRs in parallel unsafe, and what replaces it?
+3. In the reconciliation query, why does an unmapped legacy medication appear as `missing_in_target`?
+4. What did the 2018 pediatric *JAMIA* study actually observe after go-live, and for how long?
+5. Why can the legacy system not be switched off at go-live, and what is the usual end state?
 
 ## Further reading
 
-- [EHR integration](./00-ehr-integration.md) · [Patient & provider identity matching](../02-interoperability/13-patient-provider-identity.md)
-- [Clinical terminologies](../02-interoperability/03-terminologies.md) (code-mapping discipline)
-- [Failure-mode case studies](../10-sa-craft/05-failure-mode-case-studies.md) — case 4 covers the JAMIA parallel-run finding in more depth
+- Miake-Lye et al., [Transitioning from One Electronic Health Record to Another: A Systematic Review](https://pmc.ncbi.nlm.nih.gov/articles/PMC10593710/), *J Gen Intern Med* 2023
+- Whalen et al., [Transition to a new electronic health record and pediatric medication safety](https://pmc.ncbi.nlm.nih.gov/articles/PMC7647031/), *JAMIA* 2018
+- ONC [SAFER Guides](https://healthit.gov/clinical-quality-and-safety/safer-guides) (2025 edition), including Contingency Planning
+- [42 CFR 482.24](https://www.ecfr.gov/current/title-42/section-482.24) — hospital medical-record retention
+- [Patient & provider identity matching](../02-interoperability/13-patient-provider-identity.md) · [Clinical terminologies](../02-interoperability/03-terminologies.md) · [Failure-mode case studies](../10-sa-craft/05-failure-mode-case-studies.md)

@@ -58,7 +58,7 @@ what you can run today.
 | Lab | Starter repo (public) | Status (November 2026) | Used in |
 | --- | --- | --- | --- |
 | FHIR interoperability | [`hls-fhir-interop`](https://github.com/anothernoise/hls-fhir-interop) | **Runnable** — SMART on FHIR app (FastAPI, tests, Dockerfile). HL7v2 conversion planned. | Parts 2, 8 |
-| Clinical RAG on GCP | [`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) | **Runnable** — RAG starter with an offline mode, evaluation scaffolding and Terraform. | Part 6 |
+| RAG on GCP | [`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) | **Runnable** — general-purpose RAG starter (offline mode, evaluation scaffolding, Terraform); the exercise is adapting it to a clinical corpus. | Part 6 |
 | Variant store on AWS | [`hls-variant-store-aws`](https://github.com/anothernoise/hls-variant-store-aws) | **Runnable** — compares S3 Tables, Iceberg, Delta and Hail designs, joined to OMOP. | Part 7 |
 | Synthetic clinical data (Synthea) | [`hls-synthea-data`](https://github.com/anothernoise/hls-synthea-data) | Scaffold — build-out planned. | Data foundation |
 | RWD lakehouse (OMOP) | [`hls-lakehouse-rwd`](https://github.com/anothernoise/hls-lakehouse-rwd) | Scaffold — build-out planned. | Part 5 |

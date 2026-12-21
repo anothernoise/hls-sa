@@ -1,162 +1,245 @@
 # Building a SMART on FHIR app: end-to-end
 
-> _Last reviewed: 2026-07-20 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
-- Take a SMART on FHIR app from registration to a working, deployed build — not just describe the standard.
-- Choose the right client type (public vs confidential) and auth flow for a patient-facing vs backend app.
-- Avoid the specific build-time mistakes that break real SMART launches.
+- Take a SMART on FHIR app from registration to a deployed build, with every request parameter correct against the specification.
+- Choose the client type (public, confidential, backend) and the matching client-authentication method.
+- Read the token response properly: granted scopes, launch context, expiry and refresh.
+- Diagnose the failures that break real SMART launches.
 
 ## From "what SMART is" to "ship one"
 
-[SMART on FHIR](../02-interoperability/05-smart-on-fhir.md) explains the standard — launch flows,
-scopes, the OAuth2 mechanics. This chapter is the **build walkthrough**: the concrete steps and
-decisions to get a working app against a real EHR sandbox and into production. It's the practical
-starting point the `hls-fhir-interop` lab points at, written as the "how do I actually begin" guide
-the rest of the interoperability material assumes.
+[SMART on FHIR](../02-interoperability/05-smart-on-fhir.md) explains the standard. This chapter
+is the build walkthrough against **SMART App Launch 2.2.0**, the current published version as of
+December 2026. US certified EHRs are tested against the 2.0.0 release (see the SMART chapter for
+the certification baseline); everything below applies to both, because the PKCE requirement and
+the v2 scope syntax arrived in 2.0.0.
 
 ```mermaid
-flowchart LR
-  Reg["1. Register app<br/>(client id, redirect, scopes)"] --> Client["2. Pick client type<br/>(public + PKCE / confidential)"]
-  Client --> Launch["3. Handle launch<br/>(validate iss, discovery)"]
-  Launch --> Auth["4. Auth code + PKCE<br/>→ access token"]
-  Auth --> Call["5. Call FHIR<br/>(Bearer, scoped)"]
-  Call --> Refresh["6. Refresh, don't re-launch"]
-  Refresh --> Deploy["7. Deploy<br/>(HTTPS, register prod redirect)"]
+flowchart TB
+  Reg["1. Register the app<br/>client id, redirect URIs, scopes"] --> Client["2. Pick the client type<br/>public, confidential or backend"]
+  Client --> Launch["3. Handle the launch<br/>check iss, run discovery"]
+  Launch --> Auth["4. Authorization code with PKCE<br/>then token exchange"]
+  Auth --> Call["5. Call the FHIR API<br/>Bearer token, granted scopes"]
+  Call --> Refresh["6. Refresh without re-launching"]
+  Refresh --> Deploy["7. Deploy<br/>TLS, production registration"]
 ```
 
 ## 1. Register the app
 
-Every EHR runs a developer program ([Epic on FHIR](https://fhir.epic.com/),
-[Oracle Health/Cerner code console](https://fhir.cerner.com/)) where you register the app before it
-can launch. Registration establishes:
+Every EHR vendor runs a developer programme ([Epic on FHIR](https://fhir.epic.com/),
+[Oracle Health Millennium Platform APIs](https://docs.oracle.com/en/industries/health/millennium-platform-apis/))
+where you register before anything can launch. Registration fixes:
 
-- **Client ID** — your app's identity to that EHR.
-- **Redirect URI(s)** — where the EHR sends the authorization code back; must match **exactly**,
-  including trailing slash, or the launch fails with an opaque error. Register every environment's
-  URI (localhost for dev, staging, prod).
-- **Requested scopes** — declared up front; the EHR (and often the health system) reviews them.
-  Over-broad scope requests are the most common cause of an app being rejected in review.
-- **Launch type** — EHR launch, standalone, or backend.
+- **Client ID** — the app's identity at that EHR. Expect a different one per vendor and often
+  per environment.
+- **Redirect URIs** — fixed and fully specified. The value sent at run time must match a
+  registered one exactly, including a trailing slash. Register each environment's URI.
+- **Scopes** — declared up front and reviewed by the vendor and usually by each health system.
+  Ask for the minimum: `patient/Observation.rs`, not `patient/*.cruds`.
+- **Launch type and client type** — EHR launch, standalone or backend; public or confidential.
+  For asymmetric client authentication you also register a JWKS URL (preferred, because you
+  can rotate keys by updating the hosted set) or a JWK Set.
 
-Registration is per-EHR and, for production, often per-health-system — a lead-time item, not a
-code task (the same [EHR integration](./00-ehr-integration.md) reality noted earlier).
+Production access is granted per health system, not per vendor. It is a lead-time item on the
+plan, not a coding task (see [EHR integration](./00-ehr-integration.md)).
 
-## 2. Pick the client type — the decision that trips people up
+## 2. Pick the client type
 
-This choice determines your entire auth implementation, and getting it wrong is a security bug:
-
-| Client type | Can it keep a secret? | Use for | Auth mechanism |
+| Client type | Can it keep a secret? | Use for | How it authenticates at the token endpoint |
 | --- | --- | --- | --- |
-| **Public** | No | Browser SPAs, mobile apps — anything running on the user's device | Authorization code + **PKCE** (no client secret) |
-| **Confidential** | Yes | Server-side web apps with a backend that can hold a secret | Authorization code + client secret (or asymmetric JWT auth) |
-| **Backend** | Yes (asymmetric key) | Server-to-server, no user present | Client-credentials + signed JWT, `system/` scopes |
+| **Public** | No | Browser single-page apps, native mobile apps | It does not; it sends `client_id` and the PKCE `code_verifier` |
+| **Confidential, asymmetric** | Yes (private key) | Server-side web apps | Signed JWT in `client_assertion` (`private_key_jwt`), plus the `code_verifier` |
+| **Confidential, symmetric** | Yes (shared secret) | Server-side web apps where the EHR lacks asymmetric support | HTTP Basic with client id and secret, plus the `code_verifier` |
+| **Backend service** | Yes (private key) | Server-to-server, no user | Client-credentials grant with a signed JWT, `system/` scopes |
 
-**PKCE (Proof Key for Code Exchange) is mandatory for public clients** and recommended for all —
-it's baked into OAuth 2.1 and the SMART v2 expectation. A browser or mobile app **cannot** safely
-hold a client secret (anyone can extract it from shipped code), so a public client uses PKCE
-instead: it generates a random `code_verifier`, sends its hash (`code_challenge`) on the
-authorization request, and proves possession of the verifier at token exchange. **Never ship a
-"confidential" app whose secret is actually embedded in a mobile binary or SPA bundle** — that's
-the classic mistake.
+Two rules trip people up.
+
+**PKCE is required for every SMART app, public and confidential.** The specification says all
+SMART apps SHALL support Proof Key for Code Exchange ([RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636)),
+and servers SHALL support the `S256` challenge method and SHALL NOT support `plain`. A
+confidential client sends the verifier **and** authenticates; one does not replace the other.
+OAuth 2.1, which makes the same rule general, is still an IETF Internet-Draft as of December
+2026, so cite SMART and RFC 7636 as your authority, not OAuth 2.1.
+
+**A secret shipped to a device is not a secret.** Anything embedded in a mobile binary or a
+JavaScript bundle can be extracted. Such an app is a public client whatever the registration
+form says. For confidential clients the specification prefers asymmetric authentication:
+clients must support both RS384 and ES384 signatures, and the authentication JWT must expire
+no more than five minutes after it is issued.
 
 ## 3. Handle the launch
 
-- **EHR launch** — the EHR opens your `launch_url` with two parameters: `launch` (an opaque token)
-  and `iss` (the FHIR base URL). **Validate `iss` against an allow-list of EHRs you trust** before
-  doing anything — an unvalidated `iss` is an attack vector (a forged launch pointing your app at a
-  malicious server).
-- **Discovery** — fetch `{iss}/.well-known/smart-configuration` to get the authorization and token
-  endpoints rather than hard-coding them; endpoints differ per EHR and per environment.
-- **Standalone launch** — no `launch` token; the user selects their provider, and your app starts
-  the auth flow directly against that EHR's discovered endpoints.
+- **EHR launch.** The EHR opens your registered launch URL with two query parameters: `iss`
+  (the EHR's FHIR base URL) and `launch` (an opaque handle for this launch and its context).
+  Check `iss` against an allow-list of FHIR endpoints you have registered with before doing
+  anything else; otherwise a forged link can point your app, and a user's credentials flow, at
+  a server you do not know. Keep the `launch` value: you must send it back unchanged in the
+  authorization request, together with the `launch` scope.
+- **Standalone launch.** There is no `launch` value. The user starts in your app and picks
+  their provider; you request `launch/patient` so the EHR asks them to choose (or confirms) a
+  patient.
+- **Discovery.** Fetch `{iss}/.well-known/smart-configuration` and read
+  `authorization_endpoint` and `token_endpoint` from it. Never hard-code them. The same
+  document lists `capabilities` (for example `launch-ehr`, `client-public`, `permission-v2`)
+  and `code_challenge_methods_supported`, which tells you what this server can actually do.
 
-## 4. Authorization → token
+## 4. Authorization, then token
 
-The authorization-code flow, with the SMART additions:
+Generate a PKCE pair per authorization request:
 
-1. Redirect the user to the EHR's authorization endpoint with `client_id`, `redirect_uri`,
-   requested `scope`, `state` (CSRF protection — validate it on return), `aud` set to the FHIR
-   base URL, and (public client) the PKCE `code_challenge`.
-2. The user authenticates and approves scopes; the EHR redirects back to your `redirect_uri` with
-   an authorization `code`.
-3. Exchange the code at the token endpoint (with the PKCE `code_verifier`, or the client secret for
-   a confidential app) for an **access token**, a **refresh token** (if granted), and the **launch
-   context** (`patient`, sometimes `encounter`).
+```python
+import base64, hashlib, secrets
 
-**Never put the token or PHI in a URL, query string, or browser history** — tokens travel in the
-`Authorization: Bearer` header only.
+verifier = secrets.token_urlsafe(64)   # 86 characters; RFC 7636 allows 43 to 128
+challenge = base64.urlsafe_b64encode(
+    hashlib.sha256(verifier.encode("ascii")).digest()
+).rstrip(b"=").decode("ascii")
+```
+
+Redirect the browser to the authorization endpoint. Every parameter below is required by the
+specification, except `launch`, which is required for EHR launch and omitted for standalone:
+
+```
+GET {authorization_endpoint}?
+  response_type=code&
+  client_id=my-app&
+  redirect_uri=https%3A%2F%2Fapp.example.org%2Fcallback&
+  launch=xyz123&
+  scope=launch+openid+fhirUser+patient%2FObservation.rs+online_access&
+  state=98wrghuwuogerg97&
+  aud=https%3A%2F%2Fehr.example.org%2Ffhir&
+  code_challenge={challenge}&
+  code_challenge_method=S256
+```
+
+- `state` is an unpredictable value tied to the user's session. Validate it when the browser
+  returns; it is the defence against cross-site request forgery.
+- `aud` is the FHIR base URL the token will be used against (the same value as `iss` in an EHR
+  launch). It stops a genuine token being leaked to a counterfeit resource server.
+- A refresh token is issued only if you ask: `online_access` (usable while the user stays
+  online, EHR launch) or `offline_access` (long-lived). The server decides whether to grant it.
+
+The EHR redirects back with `code` and `state`. Exchange the code with a form-encoded POST:
+
+```
+POST {token_endpoint}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=authorization_code&
+code=123abc&
+redirect_uri=https%3A%2F%2Fapp.example.org%2Fcallback&
+code_verifier={verifier}&
+client_id=my-app
+```
+
+`client_id` in the body is for public apps only. A confidential app omits it and authenticates
+instead: with `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer`
+and a signed `client_assertion`, or with an HTTP Basic header. The response carries the launch
+context next to the token:
+
+```json
+{
+  "access_token": "eyJhbG...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "launch openid fhirUser patient/Observation.rs online_access",
+  "patient": "r4-123-id",
+  "refresh_token": "a47txjiipgxkvohibvsm",
+  "id_token": "eyJ0eXAi..."
+}
+```
+
+Read `scope` every time. It is what was **granted**, and it can be narrower than what you
+requested. `patient` (and `encounter`, when granted) is your context; do not take a patient id
+from a URL or from user input.
 
 ## 5. Call the FHIR API
 
-With the access token and the `patient` context from the launch, call the EHR's
-[FHIR R4 API](../02-interoperability/01-fhir.md):
-
 ```
-GET {iss}/Observation?patient={patientId}&category=vital-signs
+GET {iss}/Observation?patient=r4-123-id&category=vital-signs
 Authorization: Bearer {access_token}
+Accept: application/fhir+json
 ```
 
-The token is scoped: a `patient/Observation.rs` scope returns only the launched patient's
-Observations, read/search only. If you request a resource outside your granted scopes, you get a
-403 — which in practice usually means you under-requested at registration, not that the code is
-wrong.
+A `patient/Observation.rs` scope allows read and search of that patient's Observations and
+nothing else. The token goes in the `Authorization` header only. Never put a token or PHI in a
+URL, where it lands in browser history and proxy logs. Expect paging (`Bundle.link` with
+relation `next`) and `OperationOutcome` bodies on errors, and code against the
+[US Core](../02-interoperability/06-fhir-profiles-us-ca.md) profiles the EHR declares, not
+against what the sandbox happens to return.
 
 ## 6. Refresh, don't re-launch
 
-Access tokens are short-lived (often ~1 hour). When one expires, use the **refresh token** to get a
-new access token silently — do **not** send the user back through a full launch. If the EHR didn't
-issue a refresh token (some don't, by policy), design the app to re-acquire context gracefully
-rather than losing the user's work.
+Token lifetime is set by the EHR and returned in `expires_in`; read it, do not assume it. When
+the access token expires, POST `grant_type=refresh_token` to the token endpoint (with client
+authentication for confidential apps) and carry on. If no refresh token was issued, which is a
+policy choice some organizations make for public clients, save the user's unsaved work locally
+and send them back through authorization with a clear message instead of failing on the next
+click.
 
 ## 7. Deploy
 
-- **HTTPS everywhere, no exceptions** — SMART requires it; an `http://` redirect URI won't work
-  outside localhost dev.
-- **Register the production redirect URI** in the EHR developer console before go-live; a
-  dev-only registration is a common launch-day failure.
-- **Rotate and protect keys** — for backend/confidential apps using JWT auth, register the public
-  key with the EHR and rotate the private key on a schedule (see the
-  [security review](../10-sa-craft/02-security-review.md) checklist).
-- **Log for audit** — every FHIR call your app makes against PHI is subject to
-  [HIPAA](../03-compliance/00-hipaa.md) audit; log who, what, when in-boundary.
+- **TLS everywhere.** The specification requires sensitive values to travel only over TLS to
+  authenticated servers. Plain `http://` is for localhost development only.
+- **Keep tokens server-side where you can.** A backend-for-frontend holding tokens in a server
+  session, with only a session cookie in the browser, removes the largest class of token theft.
+- **Register production redirect URIs and keys** at each health system before go-live, and
+  publish keys through a JWKS URL so rotation needs no re-registration.
+- **Log for audit.** Record who accessed which patient's data and when, inside your compliance
+  boundary, without writing tokens or clinical payloads to the log (see
+  [HIPAA](../03-compliance/00-hipaa.md) and the [security review](../10-sa-craft/02-security-review.md)).
 
-## Common build-time pitfalls
+## What breaks, and where to look
 
-1. **Redirect URI mismatch** — the single most common "it worked yesterday" failure; must match
-   character-for-character, per environment.
-2. **A secret in a public client** — a mobile/SPA app is public; use PKCE, never an embedded
-   secret.
-3. **Hard-coded endpoints** — always discover via `.well-known/smart-configuration`; they differ
-   per EHR and environment.
-4. **Skipping `iss`/`state` validation** — both are security controls, not optional ceremony.
-5. **Re-launching to refresh** — use the refresh token; re-launching loses context and annoys
-   users.
-6. **Testing only in the sandbox** — the [SMART App Launcher](https://launch.smarthealthit.org/) is
-   great for the flow, but real EHRs have quirks (missing must-support fields, non-standard error
-   bodies); test against the actual target EHR's sandbox before production.
+| Symptom | Usual cause | Check |
+| --- | --- | --- |
+| Error page before the login screen | `redirect_uri` or `client_id` not registered for this environment | Character-for-character match of the redirect URI |
+| `invalid_grant` at the token endpoint | Verifier does not match the challenge, code reused or expired, or a different `redirect_uri` than in step 4 | Store the verifier with the `state`; exchange the code once, immediately |
+| Token response has no `patient` | `launch` scope or `launch` parameter missing (EHR launch), or `launch/patient` not requested (standalone) | The authorization request |
+| 403 from the FHIR API | Scope not granted, or not approved by this health system | The `scope` value in the token response |
+| Works in the sandbox, fails at a hospital | Server supports only v1 scopes, or omits optional data the sandbox returned | `capabilities` in `.well-known/smart-configuration`; test in the vendor sandbox |
+| Users sent to log in repeatedly | No `online_access` or `offline_access` requested, or refresh not implemented | Step 6 |
 
 ## Lab
 
-[`hls-fhir-interop`](https://github.com/anothernoise/hls-fhir-interop) includes a minimal SMART app
-that performs an EHR launch against a sandbox and reads scoped patient data. Start there, then point
-it at the [SMART App Launcher](https://launch.smarthealthit.org/) to exercise both launch flows
-without a real EHR.
+[`hls-fhir-interop/smart-app`](https://github.com/anothernoise/hls-fhir-interop/tree/main/smart-app)
+is a runnable server-side SMART client (FastAPI, with unit tests and a Dockerfile). It checks
+`iss` against an allow-list, runs discovery, performs the authorization-code flow with PKCE
+(S256), keeps tokens in a server-side session and refreshes on expiry. It runs against the
+public [SMART App Launcher](https://launch.smarthealthit.org/) sandbox with synthetic patients,
+with no registration and no cloud account. The rest of that repository (the HL7v2 converter and
+sample data) is not built yet.
+
+1. Run it (`uv run uvicorn app.main:app --port 8000`) and complete a standalone launch.
+2. In the launcher, set the app's launch URL to `http://localhost:8000/launch` and do an EHR
+   launch. Compare the two authorization requests in your browser's network tab.
+3. Break it on purpose: change one character of the redirect URI, then drop the `launch`
+   scope, and match each failure to the table above.
+
+## Design guidance
+
+1. Treat PKCE with S256 as non-negotiable for every client type.
+2. Prefer a server-side confidential client with asymmetric authentication when the app has a backend; choose a public client only when it truly has none.
+3. Drive everything from discovery and the token response. Hard-code no endpoints, scopes or lifetimes.
+4. Request the narrowest v2 scopes that do the job; broad scopes delay every security review.
+5. Test in each target vendor's sandbox, then in one real customer's non-production environment, before promising a date.
 
 ## Check yourself
 
-1. You're building a patient-facing mobile app. Which client type is it, and what replaces the
-   client secret — and why can't a mobile app use a secret?
-2. Your app launches fine in dev but fails in production with an authorization error before the user
-   even logs in. What is the most likely cause?
-3. The user's access token expires mid-session. What should the app do, and what should it *not*
-   do?
+1. Which SMART apps must use PKCE, and which challenge method must servers support?
+2. In an EHR launch, what do you do with the `launch` value, and which scope goes with it?
+3. How does the token request of a confidential app differ from that of a public app?
+4. Your app asked for `patient/Observation.rs` and `patient/Condition.rs` but gets a 403 on Condition. Where do you look first?
+5. Which two scopes ask for a refresh token, and how do they differ?
 
 ## Further reading
 
-- [SMART on FHIR](../02-interoperability/05-smart-on-fhir.md) (the standard) · [FHIR R4](../02-interoperability/01-fhir.md)
-- [SMART App Launch v2.2.0](https://hl7.org/fhir/smart-app-launch/) · [SMART App Launcher sandbox](https://launch.smarthealthit.org/)
-- [Epic on FHIR](https://fhir.epic.com/) · [Oracle Health developer](https://fhir.cerner.com/)
+- [SMART App Launch 2.2.0: launch and authorization](https://hl7.org/fhir/smart-app-launch/app-launch.html) · [scopes and launch context](https://hl7.org/fhir/smart-app-launch/scopes-and-launch-context.html)
+- [RFC 7636 (PKCE)](https://datatracker.ietf.org/doc/html/rfc7636) · [RFC 9700 (OAuth 2.0 security best current practice)](https://datatracker.ietf.org/doc/html/rfc9700) · [OAuth 2.1 draft](https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/)
+- [SMART App Launcher sandbox](https://launch.smarthealthit.org/) · [Epic on FHIR](https://fhir.epic.com/) · [Oracle Health Millennium Platform APIs](https://docs.oracle.com/en/industries/health/millennium-platform-apis/)
+- [SMART on FHIR](../02-interoperability/05-smart-on-fhir.md) · [FHIR](../02-interoperability/01-fhir.md)

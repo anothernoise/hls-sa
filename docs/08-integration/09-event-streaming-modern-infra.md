@@ -1,14 +1,15 @@
 # Event-driven & real-time architecture on modern infra
 
-> _Last reviewed: 2026-08-03 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
-- Design a topic-based FHIR Subscriptions pipeline and know when to fall back to polling.
+- Tell R4 criteria-based, R5 topic-based and backported FHIR Subscriptions apart, and build a receiver that detects missed events.
+- Know when to fall back to polling.
 - Choose between a message broker and change data capture (CDC) for a given source system.
-- Wire a schema registry and stream processing into an event-driven HLS platform so it survives growth.
+- Wire a schema registry and stream processing into an event-driven platform, and operate it with PHI on the bus.
 
 ## From "which primitive" to "how it's actually built"
 
@@ -26,8 +27,8 @@ flowchart TB
     EHRdb["Legacy EHR database"]
     App["Application events"]
   end
-  FHIRsrv -->|"rest-hook notification"| Bus
-  EHRdb -->|"CDC (Debezium-style)"| Bus["Kafka / Kinesis / Event Hubs"]
+  FHIRsrv -->|"rest-hook notification"| Bus["Kafka / Kinesis / Event Hubs"]
+  EHRdb -->|"log-based change capture"| Bus
   App --> Bus
   Registry["Schema registry<br/>(versioned contract)"] -.-> Bus
   Bus --> StreamProc["Stream processing<br/>(windowed joins, materialized views)"]
@@ -37,29 +38,105 @@ flowchart TB
 
 ## FHIR Subscriptions, in depth
 
-[FHIR version migration](../02-interoperability/15-fhir-version-migration.md) already flags that
-R5's Subscriptions are a genuine capability shift, backported into R4B — this is what that shift
-actually looks like to build against.
+Three models exist, and they are easy to confuse.
 
-- **R4's model was criteria-based and fragile.** A `Subscription` embedded its own filter criteria,
-  re-evaluated by the server against every resource change. Criteria drifted from what the server
-  could actually evaluate efficiently, and subscriptions broke silently at scale.
-- **R5's model is topic-based.** A `SubscriptionTopic` — defined and tested by the server — declares
-  a well-known category of change (e.g. "new laboratory Observations"). A client's `Subscription`
-  references that topic rather than inventing its own criteria. The server owns correctness of the
-  topic; the client just subscribes to something known to work.
-- **Delivery channels:** `rest-hook` (webhook — the common case; your endpoint must be a public
-  HTTPS URL that accepts POSTs), `websocket` (good for a browser-based app that's already
-  connected), and `email` (rare, low-volume use). A `rest-hook` channel also receives periodic
-  **heartbeat notifications** — handle them to detect a silently-dead subscription rather than
-  discovering the gap when a clinical event goes missing.
-- **Content setting** controls payload size: `empty` (just a ping — go fetch the resource yourself),
-  `id-only`, or `full-resource`. Prefer `id-only`/`empty` for high-volume topics and fetch on
-  demand — it keeps PHI out of the notification channel itself, the same "reference, not payload"
-  guidance [event-driven patterns](./01-event-driven.md) already gives for buses generally.
+- **R4 criteria-based Subscriptions (push).** In base R4 a `Subscription` carries a search
+  expression in `criteria` (for example `Observation?code=...`), and the server pushes a
+  notification when a resource change matches. It is push, not polling. Its weakness is that
+  every client invents its own criteria, the server must evaluate arbitrary searches on every
+  write, and few servers implemented it consistently.
+- **R5 topic-based Subscriptions.** The server defines a `SubscriptionTopic`, a named and
+  tested category of change such as "patient admitted". A client's `Subscription` references
+  the topic and may add filters the topic allows. The server owns correctness of the trigger.
+  R5 is a Standard for Trial Use, and production EHRs remain on R4.
+- **The Subscriptions R5 Backport IG** (version 1.1.0 as of December 2026) brings the
+  topic-based model to **both R4 and R4B**. In R4B the `SubscriptionTopic` and
+  `SubscriptionStatus` resources exist natively. In plain R4 they do not, so the topic is
+  referenced by its canonical URL in `Subscription.criteria`, the R5 elements travel as
+  extensions, and the status arrives as a `Parameters` resource. An R4 server can therefore
+  offer topic-based subscriptions without changing FHIR version.
 
-**Design implication:** prefer topic-based Subscriptions whenever the server supports R4B+; treat
-polling as the fallback for servers that don't, not the default.
+**Polling** is the fallback when a server offers none of these: search with `_lastUpdated`
+on a schedule. It is simple and it works, at the cost of latency and load.
+
+**Channels.** R5 core defines four: `rest-hook` (the server POSTs to your endpoint, which only
+has to be reachable by the server, not public), `websocket` (the only channel where the client
+needs no endpoint; useful for browser and mobile clients), `email`, and `message` (FHIR
+messaging). Implementation guides can define more.
+
+**Payload.** `empty` (a ping; you query for what changed), `id-only` (references to the
+changed resources), or `full-resource`. The IG's own advice is that `id-only` balances
+processing effort against PHI exposure. It is the same "reference, not payload" rule that
+[event-driven patterns](./01-event-driven.md) gives for buses.
+
+**Heartbeat is opt-in.** A server sends keep-alive notifications only if the subscription asks
+for them (`heartbeatPeriod` in R5, the `backport-heartbeat-period` extension in R4 and R4B),
+on any channel. If you do not request a heartbeat, silence is ambiguous: no events, or a dead
+subscription.
+
+### Worked example: an R4 backport subscription and its notification
+
+The client creates this on an R4 server (adapted from the IG's admission example):
+
+```json
+{
+  "resourceType": "Subscription",
+  "meta": { "profile": [
+    "http://hl7.org/fhir/uv/subscriptions-backport/StructureDefinition/backport-subscription" ] },
+  "status": "requested",
+  "reason": "Notify care management of admissions",
+  "criteria": "http://hl7.org/SubscriptionTopic/admission",
+  "_criteria": { "extension": [ {
+    "url": "http://hl7.org/fhir/uv/subscriptions-backport/StructureDefinition/backport-filter-criteria",
+    "valueString": "Encounter?patient=Patient/123" } ] },
+  "channel": {
+    "extension": [
+      { "url": "http://hl7.org/fhir/uv/subscriptions-backport/StructureDefinition/backport-heartbeat-period",
+        "valueUnsignedInt": 86400 },
+      { "url": "http://hl7.org/fhir/uv/subscriptions-backport/StructureDefinition/backport-timeout",
+        "valueUnsignedInt": 60 } ],
+    "type": "rest-hook",
+    "endpoint": "https://events.example.org/fhir-hooks/7d1c",
+    "header": [ "Authorization: Bearer {secret}" ],
+    "payload": "application/fhir+json",
+    "_payload": { "extension": [ {
+      "url": "http://hl7.org/fhir/uv/subscriptions-backport/StructureDefinition/backport-payload-content",
+      "valueCode": "id-only" } ] }
+  }
+}
+```
+
+The server first sends a **handshake** notification to prove the endpoint works, then moves the
+subscription to `active`. Every notification is a Bundle of type `history` (in R5 itself the
+type is `subscription-notification`) whose first entry is the status. In R4 that entry is a
+`Parameters` resource; the parameters that matter are:
+
+```json
+[
+  { "name": "type",   "valueCode": "event-notification" },
+  { "name": "status", "valueCode": "active" },
+  { "name": "events-since-subscription-start", "valueString": "2" },
+  { "name": "notification-event", "part": [
+      { "name": "event-number", "valueString": "2" },
+      { "name": "focus", "valueReference": {
+          "reference": "https://ehr.example.org/fhir/Encounter/86009987" } } ] }
+]
+```
+
+**Missed-event walk-through.** Your receiver stores the last event number it processed, say 2.
+The next notification carries event number 5. Events 3 and 4 were lost (your endpoint was
+down, or the server gave up after its timeout). The server will not resend on its own; the IG
+makes detection and recovery the subscriber's job. Recover by calling the optional `$events`
+operation if the server supports it, otherwise by querying the resource type with
+`_lastUpdated` since the last good timestamp. If the heartbeat stops as well, call `$status`:
+a subscription in `error` stays there until the client sets it back to `requested`. Build
+these three paths (gap, silence, error) before go-live; they are the difference between a
+subscription that works in a demo and one that works for a year.
+
+**Design implication:** prefer topic-based subscriptions wherever the server offers them,
+including R4 servers that implement the backport. Check the CapabilityStatement and the
+vendor's documentation for supported topics; support in production EHRs is still narrow, so
+keep [HL7v2](../02-interoperability/00-hl7v2.md) feeds or polling as the planned fallback.
 
 ## Kafka, Kinesis, and Event Hubs: wiring for HLS volume
 
@@ -132,10 +209,43 @@ clinical use case [real-time streaming clinical analytics](./04-realtime-streami
 already covers (continuous deterioration scoring) — that chapter is one application of this
 pattern, not the whole of it.
 
+## Operating it with PHI on the bus
+
+- **The bus is a PHI store.** Encrypt in transit and at rest, restrict each topic to named
+  producers and consumers, and set retention deliberately. A topic kept "forever for replay"
+  is an unmanaged copy of the record, and a compacted or long-retention topic complicates
+  deletion and amendment requests.
+- **Watch consumer lag, not just broker health.** A healthy cluster with an alerting consumer
+  four hours behind is a clinical incident. Alert on lag measured in time, per consumer group
+  (see [observability for clinical platforms](../10-sa-craft/07-observability-for-clinical-platforms.md)).
+- **Secure the webhook.** A `rest-hook` endpoint accepts POSTs from outside your trust
+  boundary. Require the header secret or mutual TLS, accept only the registered server's
+  subscriptions, and put the notification on the bus before doing any work so a slow
+  downstream never causes the FHIR server to time out and mark the subscription in error.
+- **Plan for poison messages and replays.** Park what cannot be processed in a dead-letter
+  topic with the reason attached, and make every consumer safe to re-run from an earlier
+  offset.
+- **Rebuilds need a source of truth.** Derived views will be rebuilt after a bug. Decide
+  whether the rebuild source is the retained topic, the lakehouse bronze layer or the source
+  system, and test it.
+
+## Lab
+
+No lab repository covers this chapter. A self-contained exercise:
+
+1. Write a small webhook receiver that accepts the notification Bundle above, stores the last
+   event number per subscription, and publishes one message per `focus` reference to a local
+   Kafka-compatible broker, keyed by patient.
+2. Replay three notifications with event numbers 1, 2 and 5. Confirm the receiver flags the
+   gap, and write down which recovery call you would make against a server that does not
+   support `$events`.
+3. Stop the consumer, send ten more, and measure lag in seconds, not messages.
+
 ## Design guidance
 
-1. **Default to topic-based FHIR Subscriptions** on any R4B+ server; treat criteria-based polling
-   as a compatibility fallback, not the baseline design.
+1. **Prefer topic-based FHIR Subscriptions** where the server offers them (R5, R4B, or R4 through
+   the backport); request a heartbeat, track event numbers, and keep polling or HL7v2 as the
+   planned fallback.
 2. **Key streams by patient/encounter ID** for ordering, and let consumer groups scale
    independently rather than sharing one consumer across concerns.
 3. **Reach for CDC only when no event interface exists**, and never let a consumer see the raw
@@ -147,15 +257,17 @@ pattern, not the whole of it.
 
 ## Check yourself
 
-1. Why is R5's topic-based Subscriptions model more reliable at scale than R4's criteria-based
-   model, and what capability gap exists for a server still on plain R4?
-2. A legacy lab system has no HL7v2 or FHIR interface at all. What integration pattern applies, and
+1. Why is the topic-based Subscriptions model more reliable than R4's criteria-based model, and
+   how can a server that is still on plain R4 offer it?
+2. A notification arrives with event number 5 and your receiver last processed 2. What happened,
+   and what are your recovery options?
+3. A legacy lab system has no HL7v2 or FHIR interface at all. What integration pattern applies, and
    what must sit immediately downstream of it before any consumer sees the data?
-3. Why does adding a schema registry become necessary as consumer count grows, even if no schema
+4. Why does adding a schema registry become necessary as consumer count grows, even if no schema
    change has broken anything yet?
 
 ## Further reading
 
-- [FHIR Subscriptions (R5)](https://hl7.org/fhir/subscriptions.html) · [FHIR version migration & compatibility](../02-interoperability/15-fhir-version-migration.md)
-- [Debezium (CDC)](https://debezium.io/) · [Confluent Schema Registry](https://docs.confluent.io/platform/current/schema-registry/index.html)
+- [Subscriptions R5 Backport IG](https://hl7.org/fhir/uv/subscriptions-backport/) · [FHIR R5 Subscriptions framework](https://hl7.org/fhir/R5/subscriptions.html) · [FHIR version migration & compatibility](../02-interoperability/15-fhir-version-migration.md)
+- [Debezium](https://debezium.io/) · [Confluent Schema Registry](https://docs.confluent.io/platform/current/schema-registry/index.html) · [AWS Glue Schema Registry](https://docs.aws.amazon.com/glue/latest/dg/schema-registry.html) · [Event Hubs for Apache Kafka](https://learn.microsoft.com/en-us/azure/event-hubs/azure-event-hubs-apache-kafka-overview)
 - [Event-driven patterns](./01-event-driven.md) · [Real-time streaming clinical analytics](./04-realtime-streaming-analytics.md)

@@ -606,7 +606,7 @@ Accountable Health Communities Health-Related Social Needs screening tool — a 
 The ICD-10-CM Z55–Z65 range ("persons with potential health hazards related to socioeconomic and psychosocial circumstances") — the standard diagnosis-adjacent coding for SDOH problems, historically under-coded because it hasn't directly driven reimbursement. See [SDOH & health equity data](docs/02-interoperability/18-sdoh-health-equity.md).
 
 ## closed-loop referral
-A referral architecture pattern where a clinical system's identified need (e.g. via SDOH screening) is sent to a service provider and an outcome/status update flows back, closing the loop — as opposed to a one-way referral with no return data. Commercial platforms in this category include Unite Us, findhelp, and NowPow.
+A referral architecture pattern where a clinical system's identified need (e.g. via SDOH screening) is sent to a service provider and an outcome/status update flows back, closing the loop — as opposed to a one-way referral with no return data. Commercial platforms in this category include Unite Us and findhelp.
 
 ## HEDIS
 Healthcare Effectiveness Data and Information Set — NCQA's dominant payer quality-measurement standard, spanning effectiveness of care, access, member experience, and utilization; moving from claims+chart-abstraction "hybrid" measures toward ECDS/FHIR-based reporting. Ref: [NCQA HEDIS](https://www.ncqa.org/hedis/).
@@ -711,7 +711,7 @@ A category of AI tooling that captures the audio of a patient encounter and draf
 The clinical-safety failure mode where high false-alarm rates from monitoring/CDS systems train clinicians to routinely override or ignore alerts, reducing responsiveness to genuine deterioration; the central design constraint for real-time streaming clinical analytics. See [Real-time streaming clinical analytics](docs/08-integration/04-realtime-streaming-analytics.md).
 
 ## MCP
-Model Context Protocol — an open protocol (Anthropic, Nov 2024; donated to the Linux Foundation's Agentic AI Foundation, Dec 2025) standardizing how AI agents discover and call external tools and data sources; the "agent-facing contract" that sits above FHIR's "system-facing contract" in an AI-agent-over-FHIR architecture. Ref: [modelcontextprotocol.io](https://modelcontextprotocol.io/). See [AI agents on FHIR](docs/02-interoperability/14-ai-agents-on-fhir.md).
+Model Context Protocol — an open protocol (Anthropic, Nov 2024; donated to the Linux Foundation's Agentic AI Foundation, Dec 2025) standardizing how AI agents discover and call external tools and data sources (the specification is versioned by date; 2026-07-28 is the revision this book cites); the "agent-facing contract" that sits above FHIR's "system-facing contract" in an AI-agent-over-FHIR architecture. Ref: [modelcontextprotocol.io](https://modelcontextprotocol.io/). See [AI agents on FHIR](docs/02-interoperability/14-ai-agents-on-fhir.md).
 
 ## R4B
 An interim FHIR release (4.3.0, 2022) between R4 and R5. It is compatible with R4 for most resources but not strictly additive: it replaced the medication-definition and evidence resources and added types such as CodeableReference. Ref: [HL7 — R4B explained](https://hl7.org/fhir/R4B/r4b-explanation.html). See [FHIR version migration & compatibility](docs/02-interoperability/15-fhir-version-migration.md).
@@ -761,3 +761,27 @@ The underlying FDA regulation (for example GLP, GCP or GMP rules) that requires 
 ## MyCSF
 HITRUST's assessment platform, where an organization scopes an assessment, scores requirement statements, attaches evidence and requests inheritance of controls from a certified provider under the Shared Responsibility Matrix. Ref: [HITRUST — shared responsibility and inheritance](https://hitrustalliance.net/shared-responsibility-and-inheritance-program). See [HITRUST evidence pack lab](docs/03-compliance/08-hitrust-evidence-lab.md).
 
+## SVAP
+Standards Version Advancement Process — ONC's route for health IT developers to certify voluntarily to newer approved versions of standards (for example a later USCDI or US Core release) ahead of any regulatory mandate. Ref: [ONC — SVAP](https://healthit.gov/certification-health-it/certification-criteria/standards-version-advancement-process-svap/). See [USCDI, information blocking & TEFCA: operational labs](docs/02-interoperability/16-uscdi-tefca-labs.md).
+
+## CACDI
+Canadian Core Data for Interoperability — CIHI's national core data set, the Canadian analogue of USCDI, which the CA Core+ FHIR profiles are aligned to. Ref: [CIHI — connected care](https://www.cihi.ca/en/connected-care). See [Canadian HLS architecture](docs/02-interoperability/17-canadian-hls-architecture.md).
+
+## Dataset-JSON
+A CDISC exchange standard for clinical-trial datasets, proposed as a modern alternative to SAS XPT. FDA has requested comments on it but, as of December 2026, still requires XPT for submissions. Ref: [CDISC — Dataset-JSON](https://www.cdisc.org/standards/data-exchange/dataset-json). See [Clinical trial technology](docs/02-interoperability/12-clinical-trial-tech.md).
+
+## RADV
+Risk Adjustment Data Validation — CMS's audit programme that checks the diagnoses Medicare Advantage plans submit for risk adjustment against the medical record, and recovers overpayments. Ref: [CMS — RADV](https://www.cms.gov/data-research/monitoring-programs/medicare-risk-adjustment-data-validation-program). See [Payer data & value-based care](docs/02-interoperability/11-payer-value-based-care.md).
+
+## QMSR
+Quality Management System Regulation — FDA's device quality-system rule (21 CFR Part 820 as revised, effective 2 February 2026), which incorporates ISO 13485:2016 by reference and replaced the former Quality System Regulation. Ref: [FDA — QMSR FAQ](https://www.fda.gov/medical-devices/quality-management-system-regulation-qmsr/quality-management-system-regulation-frequently-asked-questions). See [FDA SaMD & GMLP](docs/06-ai-ml/05-fda-samd.md).
+
+
+## joint genotyping
+Calling genotypes across a whole cohort from per-sample gVCFs, so every sample has a call at every variant site. Adding a sample means re-genotyping the cohort — a different problem from appending that sample's rows to a variant store. See [Variant stores & scale](docs/07-genomics/02-variant-stores.md).
+
+## UCUM
+Unified Code for Units of Measure — the code system for units in lab results and FHIR `Quantity` values. LOINC identifies the test; UCUM identifies the unit. Ref: [ucum.org](https://ucum.org/). See [LIS architecture](docs/08-integration/05-lis-architecture.md).
+
+## XCPD and XCA
+IHE Cross-Community Patient Discovery and Cross-Community Access — the profiles for finding a patient in another community and then querying and retrieving their documents; the basis of document exchange between HIE networks and of QHIN query. Ref: [IHE ITI Technical Framework](https://profiles.ihe.net/ITI/TF/Volume1/ch-27.html). See [HIE architecture](docs/08-integration/06-hie-architecture.md).

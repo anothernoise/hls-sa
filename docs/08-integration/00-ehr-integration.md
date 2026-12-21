@@ -1,70 +1,211 @@
 # EHR integration
 
-> _Last reviewed: 2026-06-28 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
-- Map the ways to integrate with an EHR and choose the right one per use case.
-- Describe how Epic and Oracle Health (Cerner) expose data and apps.
-- Design an EHR integration that respects the vendor's model and the clinical workflow.
+- Map the ways to integrate with an EHR and choose the right one for reading, reacting, writing or embedding.
+- Explain what an interface engine does and name the products you will meet.
+- Describe the integration surfaces Epic, Oracle Health and other vendors expose, standard and proprietary.
+- Read a CDS Hooks exchange and say who calls whom.
 
-## The EHR is the center of gravity
+## The EHR is the centre of gravity
 
-In provider settings, the EHR (Epic, Oracle Health/Cerner, MEDITECH) is the system of record and the clinician's primary workspace. Almost every provider-facing solution must integrate with it. The architecture question is *how* — the options range from real-time messaging to modern APIs to launching inside the EHR itself, and the right choice depends on whether you are reading, writing, or embedding.
+In provider settings the EHR (Epic, Oracle Health, MEDITECH, athenahealth and others) is the
+system of record and the clinician's workspace. Almost every provider-facing solution must
+integrate with it. The question is how, and the answer depends on whether you are reading
+data, reacting to events, writing back, or appearing inside the clinician's workflow.
 
 ```mermaid
-flowchart LR
-  subgraph EHR["EHR (Epic / Oracle Health)"]
-    DB["System of record"]
-  end
-  DB -->|"HL7v2 (MLLP)"| Eng["Interface engine"]
-  DB -->|"FHIR R4 API"| API["App / analytics"]
-  DB -->|"Bulk $export"| Lake["Analytics lakehouse"]
-  EHR -->|"SMART launch"| App["Embedded app"]
-  App -->|"CDS Hooks"| EHR
+flowchart TB
+  EHR["EHR<br/>system of record"]
+  EHR -->|"HL7v2 over MLLP"| Eng["Interface engine"]
+  Eng --> Down["Lab, imaging, billing,<br/>data platform"]
+  EHR -->|"FHIR R4 API"| App["External app or service"]
+  EHR -->|"Bulk export"| Lake["Analytics lakehouse"]
+  EHR -->|"SMART launch"| Emb["Embedded app"]
+  EHR -->|"CDS Hooks request"| CDS["CDS service"]
+  CDS -->|"cards"| EHR
 ```
 
 ## The integration options
 
 | Mechanism | Use it for | Notes |
 | --- | --- | --- |
-| **HL7v2 over MLLP** | Real-time events (ADT, ORU, ORM) | The operational backbone; via an interface engine. See [HL7v2](../02-interoperability/00-hl7v2.md). |
-| **FHIR R4 API** | App reads/writes, patient access | Mandated for certified EHRs (ONC § 170.315(g)(10)). See [FHIR](../02-interoperability/01-fhir.md). |
-| **Bulk Data `$export`** | Analytics / population extracts | Async NDJSON to object storage; feed the lakehouse. |
-| **SMART on FHIR launch** | Embedding an app in the EHR | OAuth2 + launch context. See [SMART on FHIR](../02-interoperability/05-smart-on-fhir.md). |
-| **CDS Hooks** | In-workflow decision support | EHR fires a hook at a clinical event; your service returns a card. |
-| **Vendor app program** | Distribution + deeper access | Epic and Oracle Health run app marketplaces with their own onboarding. |
+| **[HL7v2](../02-interoperability/00-hl7v2.md) over MLLP** | Real-time events: admissions (ADT), orders (ORM, OML), results (ORU), scheduling (SIU), charges (DFT) | Still the operational backbone. Always through an interface engine. |
+| **[FHIR](../02-interoperability/01-fhir.md) R4 API** | App reads and limited writes, patient access | Certified EHRs must expose one (ONC § 170.315(g)(10)); see [USCDI and TEFCA](../02-interoperability/16-uscdi-tefca-labs.md) for the current baseline and the HTI-5 changes. |
+| **Bulk Data `$export`** | Population extracts for analytics | Asynchronous NDJSON files, authorized with SMART Backend Services. |
+| **[SMART on FHIR](../02-interoperability/05-smart-on-fhir.md) launch** | An app inside the EHR session | OAuth 2.0 plus launch context. Build guide: [Building a SMART app](./08-building-smart-app.md). |
+| **CDS Hooks** | Decision support at a workflow moment | The EHR calls your service; you return cards. |
+| **FHIR Subscriptions** | Event push without polling | Support is uneven; see [event streaming](./09-event-streaming-modern-infra.md). |
+| **Proprietary web services** | Functions the standards do not cover (scheduling, billing, write-back) | Vendor-specific contracts and licensing. |
+| **Reporting database extracts** | Deep analytics on the customer's own data | Reached through the health system's data team, not a vendor API. |
 
-## Epic and Oracle Health specifics
+## Interface engines
 
-- **Epic** exposes a large FHIR R4 API and supports SMART on FHIR and CDS Hooks; third-party apps are distributed via **Epic's app program (Showroom/Connection Hub)** and often need patient or health-system authorization. Many Epic deployments run on **Azure** (relevant for co-locating your integration — see [Azure for HLS](../04-cloud-platforms/03-azure.md)).
-- **Oracle Health (Cerner)** similarly exposes FHIR and SMART on FHIR via its developer program (**code console**).
-- Both still emit **HL7v2** for real-time downstream feeds — modern API access and legacy messaging coexist; you will usually use both.
+Almost no hospital connects systems directly. An **interface engine** terminates MLLP
+connections, queues messages durably, routes one inbound feed to many consumers, transforms
+between message versions and local variants, and gives operations staff a console to monitor,
+hold and replay messages. Every lab, imaging, pharmacy, billing and device feed in a hospital
+runs through it, and the integration team that owns it is the team you will work with most.
 
-## Design guidance
+- **Commercial engines:** Rhapsody, Infor Cloverleaf and InterSystems products are names you
+  will meet in US hospitals.
+- **Mirth Connect** was the default open-source choice for years. NextGen made it
+  commercial-only from version 4.6 in March 2025; 4.5.2 was the last open-source release. The
+  community fork is the **Open Integration Engine** (MPL 2.0). A design that says "Mirth,
+  because it is free" is out of date. See [on-prem and hybrid](../04-cloud-platforms/06-on-prem-hybrid.md).
+- **Cloud services** do not replace the engine. Google Cloud's Healthcare API has an MLLP
+  adapter; AWS HealthLake has none; in every cloud you still need routing, transformation and
+  replay somewhere.
 
-- **Read vs write vs embed.** Reading population data → Bulk `$export`. Real-time reaction to events → HL7v2/FHIR Subscriptions. Acting in the clinician's flow → SMART launch + CDS Hooks. Pick the mechanism that matches the interaction, not the newest one.
-- **Respect the workflow.** Adoption fails if clinicians must leave the EHR. Prefer SMART/CDS Hooks for clinician-facing features.
-- **Authorization is per-vendor and per-health-system.** Plan for the EHR's app-onboarding and the health system's approval — these are lead-time items, not afterthoughts.
-- **Least-privilege scopes** and full audit ([HIPAA](../03-compliance/00-hipaa.md)) on every integration.
+What goes wrong at this layer is operational, not conceptual: a downstream system is slow and
+queues back up; a replay delivers duplicates to a consumer that is not idempotent; messages
+arrive out of order (a result before its order, an update before the admission); a "standard"
+field carries a local code after an upgrade. Design consumers to be idempotent on the message
+control id (MSH-10), to tolerate reordering, and to alert on queue depth and age.
 
-This chapter covers point-to-point integration with one EHR you have a direct relationship with.
-For sharing data among many *unaffiliated* organizations at once, see
-[HIE architecture](./06-hie-architecture.md) — a different, hub-based design.
+## Vendor surfaces
+
+- **Epic.** Standards-based APIs are documented at [Epic on FHIR](https://fhir.epic.com/); the
+  wider catalogue of interface specifications and data-sharing playbooks is at
+  [open.epic](https://open.epic.com/). As of December 2026 Epic states support for USCDI v5 and
+  US Core 8 in its August 2026 release, ahead of the certification baseline. Proprietary web
+  services run on a platform Epic calls **Interconnect** (SOAP and REST over HTTPS). Analytics
+  teams work from the reporting databases, commonly **Clarity** (relational, loaded from the
+  operational database) and **Caboodle** (a dimensional warehouse); these belong to the health
+  system and are reached through its analysts and governance, not through an API key. Products
+  are listed for customers in Epic's Showroom.
+- **Oracle Health (formerly Cerner).** FHIR R4 and SMART for Millennium are documented under
+  [Millennium Platform APIs](https://docs.oracle.com/en/industries/health/millennium-platform-apis/).
+  The old `fhir.cerner.com` address now lands on a generic Oracle documentation index.
+- **MEDITECH** offers its [Greenfield](https://ehr.meditech.com/ehr-solutions/greenfield-workspace)
+  environment to API developers; **athenahealth** runs its own developer programme. Check each
+  vendor's current documentation for which FHIR resources and writes are live.
+- **All of them** still emit HL7v2 for downstream feeds. You will usually use both the API and
+  the messaging.
+
+**Do not assume where the EHR runs.** A 2023 KLAS report counted six Epic customers with full
+production in a public cloud and 97 in Epic's own private cloud, with the rest mostly
+on-premises. The public clouds it named were Azure and AWS, with Google Cloud rarely
+considered. Ask the customer; do not pick a cloud for your integration on the assumption that
+the EHR is next door.
+
+## Worked example: a CDS Hooks exchange
+
+CDS Hooks (current version 2.0.1, a Standard for Trial Use) reverses the usual direction: the
+**EHR is the client**. At a defined moment (`patient-view`, `order-select` and `order-sign` are
+the mature hooks) it POSTs to your service, which it discovered earlier at
+`GET {baseUrl}/cds-services`.
+
+```json
+{
+  "hook": "patient-view",
+  "hookInstance": "d1577c69-dfbe-44ad-ba6d-3e05e953b2ea",
+  "fhirServer": "https://ehr.example.org/fhir",
+  "fhirAuthorization": {
+    "access_token": "eyJhbG...",
+    "token_type": "Bearer",
+    "expires_in": 300,
+    "scope": "patient/Patient.rs patient/Observation.rs",
+    "subject": "screening-service"
+  },
+  "context": { "userId": "Practitioner/123", "patientId": "1288992", "encounterId": "89284" },
+  "prefetch": {
+    "patient": { "resourceType": "Patient", "id": "1288992", "birthDate": "1951-04-12" }
+  }
+}
+```
+
+Your service answers with zero or more cards:
+
+```json
+{
+  "cards": [{
+    "uuid": "4e0a3a1e-3283-4575-ab82-028d55fe2719",
+    "summary": "Due for colorectal cancer screening",
+    "indicator": "info",
+    "source": { "label": "Preventive care service" },
+    "links": [{ "label": "Open screening planner",
+                "url": "https://app.example.org/launch", "type": "smart" }]
+  }]
+}
+```
+
+Things the example shows that matter in design:
+
+- **Latency is a requirement.** The specification says services should answer in about
+  500 ms, because the clinician is waiting. `prefetch` exists so the EHR sends the data you
+  declared you need and you avoid extra FHIR calls.
+- **Trust runs both ways.** The EHR signs a JWT on each call and your service validates it
+  against an allow-list of issuers; `fhirAuthorization` gives your service a short-lived token
+  to read more if it must.
+- **Cards are constrained.** `summary` is under 140 characters, `indicator` is `info`,
+  `warning` or `critical`, and `source.label` is mandatory. A `smart` link hands off to a
+  full app when a card is not enough.
+- **You get feedback.** The EHR can report accepted and overridden cards to
+  `{baseUrl}/cds-services/{id}/feedback`. Use it to measure and reduce
+  [alert fatigue](./04-realtime-streaming-analytics.md).
+
+## Choosing a mechanism
+
+| You need to | Use | Not |
+| --- | --- | --- |
+| React to an admission within seconds | HL7v2 ADT through the engine | Polling the FHIR API |
+| Load a nightly population dataset | Bulk `$export`, or a reporting-database extract | Paging through per-patient FHIR searches |
+| Show a clinician something inside the chart | SMART launch | A separate web app and a second login |
+| Interrupt or advise at ordering time | CDS Hooks | A dashboard nobody opens |
+| Write a note or order back | The vendor's supported write API or an inbound HL7v2 interface | Direct database writes |
+| Share with many unaffiliated organizations | [HIE or a national network](./06-hie-architecture.md) | Point-to-point interfaces |
+
+## What breaks
+
+- **Every customer is a different build.** The same vendor's FHIR endpoint returns different
+  optional elements, local codes and enabled APIs at each health system. Test at each one.
+- **Approval is per health system.** Vendor registration is step one; each customer's security
+  review and build work is the long pole.
+- **Write-back is narrow.** Read APIs are broad, write APIs are few. Confirm the specific write
+  you need exists before you design around it.
+- **Upgrades move things.** Vendor releases change optional behaviour. Keep contract tests
+  that run against the customer's non-production environment after each upgrade.
+- **Rate limits and off-hours windows.** Bulk extracts and heavy searches compete with
+  clinical load; agree schedules and throttles with the customer's team.
 
 ## Lab
 
-[`hls-fhir-interop`](https://github.com/anothernoise/hls-fhir-interop) covers HL7v2→FHIR ingestion and a SMART on FHIR app — the two most common EHR-integration patterns.
+[`hls-fhir-interop`](https://github.com/anothernoise/hls-fhir-interop) contains a runnable
+SMART on FHIR app (`smart-app/`), used in [Building a SMART app](./08-building-smart-app.md).
+The HL7v2-to-FHIR converter and sample messages described in its README are not built yet. A
+self-contained exercise for this chapter:
+
+1. Write the discovery response (`GET /cds-services`) for the screening service above,
+   declaring the `patient-view` hook and a `prefetch` template for the patient.
+2. Decide what the service returns when the patient is already screened, and when your rules
+   engine times out. (An empty `cards` array is a valid answer; a slow one is not.)
+
+## Design guidance
+
+- **Match the mechanism to the interaction**: read, react, write or embed. Do not pick the newest one by default.
+- **Keep clinicians in the EHR.** Adoption falls when they must leave it. Prefer SMART and CDS Hooks for clinician-facing features.
+- **Work with the interface team early.** They own the engine, the queues and the test environments.
+- **Make consumers idempotent and order-tolerant.** Replays and reordering are normal operation.
+- **Plan vendor and health-system approval as lead time**, and ask for least-privilege scopes with full [audit](../03-compliance/00-hipaa.md).
+- **Ask where the EHR is hosted** before deciding where your integration runs.
 
 ## Check yourself
 
-1. You need to react in real time to patient admissions and also extract a nightly population dataset. Which two mechanisms fit, and why not use one for both?
-2. Why are SMART on FHIR and CDS Hooks preferred for clinician-facing features over a standalone app?
-3. What lead-time items does EHR integration introduce beyond writing code?
+1. You must react to admissions in real time and also extract a nightly population dataset. Which two mechanisms fit, and why not one for both?
+2. In CDS Hooks, which system makes the HTTP request, and what does the other return?
+3. What does an interface engine do that a direct connection between two systems does not?
+4. What changed in Mirth Connect licensing in 2025, and what is the open-source alternative?
+5. Why should you not assume an Epic customer's EHR runs in Azure?
 
 ## Further reading
 
-- [Epic on FHIR](https://fhir.epic.com/) · [Oracle Health (Cerner) developer](https://fhir.cerner.com/)
-- [SMART on FHIR](https://hl7.org/fhir/smart-app-launch/) · [CDS Hooks](https://cds-hooks.org/)
+- [Epic on FHIR](https://fhir.epic.com/) · [open.epic](https://open.epic.com/) · [Oracle Health Millennium Platform APIs](https://docs.oracle.com/en/industries/health/millennium-platform-apis/)
+- [CDS Hooks specification](https://cds-hooks.hl7.org/) · [SMART App Launch](https://hl7.org/fhir/smart-app-launch/) · [Bulk Data Access IG](https://hl7.org/fhir/uv/bulkdata/)
+- [NextGen on the Mirth Connect licence change](https://www.nextgen.com/blog/industry-news/a-new-era-for-mirth-connect-by-nextgen-healthcare) · [Open Integration Engine](https://github.com/OpenIntegrationEngine/engine)
+- KLAS, [Approaches to moving Epic in the cloud 2023](https://klasresearch.com/report/approaches-to-moving-epic-in-the-cloud-2023-which-public-cloud-providers-are-early-movers-considering/3124)
+- [HIE architecture](./06-hie-architecture.md) · [API management](./02-api-management.md)

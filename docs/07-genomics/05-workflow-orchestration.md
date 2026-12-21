@@ -1,125 +1,177 @@
 # Genomics workflow orchestration: engines, execution & acceleration
 
-> _Last reviewed: 2026-07-03 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
-- Compare CWL, WDL, and Nextflow and choose one for a given team and portability need.
-- Map each engine onto Slurm/HPC, cloud instances, and containers across AWS, GCP, and Azure.
-- Choose between Illumina DRAGEN and NVIDIA Parabricks for acceleration, and know the trade-off each makes.
+- Compare CWL, WDL and Nextflow and choose one for a given team and portability need.
+- Map a workflow onto Slurm, cloud batch services, managed platforms and containers, and write the configuration that switches between them.
+- Compare Illumina DRAGEN and NVIDIA Parabricks for accelerated secondary analysis, using sourced figures, and say what each choice costs.
+- Name the operational failures of genomics pipelines and the controls for each.
 
 ## From "which store" to "how does the pipeline actually run"
 
-[Sequencing pipelines](./00-sequencing-pipelines.md) introduced the FASTQ→BAM→VCF flow and named
-Nextflow/nf-core as a workflow-engine option. This chapter is the deeper orchestration
-layer: which **workflow language**, on which **execution substrate**, on which **cloud**,
-with how much **acceleration** — the decisions that determine whether a genomics platform is
-portable, fast, or affordable (usually pick two).
+[Sequencing pipelines](./00-sequencing-pipelines.md) introduced the flow from FASTQ to BAM to VCF. This chapter is the layer underneath: which **workflow language**, on which **execution substrate**, on which **cloud or platform**, with how much **acceleration**. Those four choices decide whether a genomics platform is portable, fast and affordable, and you rarely get all three.
+
+A note on an overloaded abbreviation: in genomics "WES" usually means whole-exome sequencing, and in GA4GH it means the Workflow Execution Service. This chapter spells out both.
 
 ## The three workflow languages
 
 ```mermaid
 flowchart TB
-  Choice{"Workflow language"} --> NF & WDL & CWL
-  NF["Nextflow<br/>language + engine combined"] --> NFnote["Most mature; the de-facto<br/>default in production genomics"]
-  WDL["WDL<br/>language only, needs an engine<br/>(Cromwell, miniwdl, dxWDL)"] --> WDLnote["Strong in the Broad/Terra/clinical<br/>ecosystem; versioned spec"]
-  CWL["CWL<br/>vendor-neutral standard,<br/>many independent implementations"] --> CWLnote["Best cross-platform portability;<br/>favored where multiple vendors<br/>must run the same pipeline"]
+  Choice{"Workflow language"} --> NF["Nextflow<br/>language and engine in one"]
+  Choice --> WDL["WDL<br/>language only, needs an engine"]
+  Choice --> CWL["CWL<br/>vendor-neutral standard"]
+  NF --> NFnote["Largest curated pipeline<br/>library: nf-core"]
+  WDL --> WDLnote["Engines: Cromwell, miniwdl,<br/>platform compilers"]
+  CWL --> CWLnote["Engines: cwltool, Toil,<br/>Arvados, commercial platforms"]
 ```
 
-| Engine | Nature | Strength | Where it dominates |
+| Language | Nature | Strength | Where it dominates |
 | --- | --- | --- | --- |
-| **Nextflow** (+ nf-core) | A complete system — language and execution engine combined | Handles local, HPC, and cloud execution transparently; the largest curated pipeline library (nf-core) | Production research and increasingly clinical pipelines — now the "quiet default" |
-| **WDL** | A language specification; needs a separate engine (Cromwell, miniwdl, or a vendor's own interpreter) | Clean, readable, versioned specs; deep tooling in the Broad/Terra ecosystem | Academic and clinical genomics tied to GATK/Broad tooling |
-| **CWL** | A vendor-neutral, multi-implementation standard | Maximum cross-platform portability — the same CWL document runs on many independent engines (Toil, Arvados, cwltool, and commercial platforms) | Regulated or multi-institution settings where no single vendor can own the pipeline definition |
+| **Nextflow** (with nf-core) | A language and its execution engine together | One definition runs on a laptop, an HPC scheduler or a cloud batch service by changing configuration; nf-core listed 168 curated pipelines in December 2026 | Production research pipelines, increasingly clinical ones |
+| **WDL** | A language specification (maintained by OpenWDL) that needs a separate engine | Readable, versioned specification; the GATK workflows are published in it | Groups built around the Broad Institute's tooling and Terra |
+| **CWL** | A vendor-neutral standard with several independent implementations | The same document runs on engines from different suppliers | Multi-institution or regulated settings where no single vendor may own the pipeline definition |
 
-**Rule of thumb:** default to **Nextflow** for production velocity, reach for **WDL** if
-you're embedded in the Broad/Terra/GATK ecosystem, and choose **CWL** when true multi-vendor
-portability outranks convenience — e.g. a consortium pipeline that must run unmodified on
-several institutions' independent infrastructure.
+On DNAnexus, WDL and CWL are compiled to native workflows with **dxCompiler**, which replaced the older dxWDL (now archived).
+
+**Rule of thumb:** default to Nextflow for delivery speed, use WDL if you live in the GATK and Terra ecosystem, and choose CWL when multi-vendor portability outranks convenience.
 
 ## Execution substrates
 
-The same workflow definition can run on very different compute underneath it:
+The same workflow definition can run on very different compute:
 
-- **Slurm / on-prem HPC** — a traditional job scheduler across a fixed cluster. Cost-predictable
-  once built, but capacity-bound; bursting past your cluster's size means queueing, not
-  elastic scale. See [on-premises & hybrid](../04-cloud-platforms/06-on-prem-hybrid.md).
-- **Cloud instances/VMs** — elastic compute (EC2, GCE, Azure VMs), typically orchestrated via
-  the cloud's batch scheduler rather than raw instances directly.
-- **Containers** (Docker, Singularity/Apptainer) — package the tool + dependencies once,
-  run identically everywhere; nearly every modern genomics pipeline ships as containerized
-  steps regardless of which workflow language or substrate executes them. Containers are what
-  make the "write once, run on Slurm or cloud" promise of Nextflow/WDL/CWL actually true in
-  practice — without them, portability is theoretical.
+- **Slurm or another on-premises scheduler.** Predictable cost once built, but capacity-bound: a burst means a queue. See [on-premises & hybrid](../04-cloud-platforms/06-on-prem-hybrid.md).
+- **Cloud batch services.** Elastic compute scheduled by AWS Batch, Google Cloud Batch or Azure Batch. The work directory moves from a shared file system to object storage.
+- **Managed workflow services and platforms.** [AWS HealthOmics](./01-healthomics.md) runs the engine for you; DNAnexus and similar platforms add data management and collaboration.
+- **Containers** (Docker, Singularity or Apptainer on HPC). Each step ships with its tools. Containers, more than the language, are what make "runs anywhere" true.
 
-## Cloud mapping
+### Worked example: one pipeline, two substrates
 
-```mermaid
-flowchart LR
-  Engines["Nextflow / WDL / CWL"] --> AWS_["AWS: Batch (raw) or<br/>HealthOmics (managed workflows)"]
-  Engines --> GCP_["GCP: Batch<br/>(successor to the retired<br/>Cloud Life Sciences API)"]
-  Engines --> Azure_["Azure: Batch"]
-  Engines --> DNAnexus_["DNAnexus<br/>(managed, multi-cloud:<br/>AWS + GCP + Azure)"]
+A Nextflow configuration with two profiles. The pipeline code does not change; `-profile` selects where it runs.
+
+```groovy
+// nextflow.config
+process {
+    errorStrategy = { task.exitStatus in 137..140 ? 'retry' : 'terminate' }
+    maxRetries    = 3
+    memory        = { 8.GB * task.attempt }
+}
+
+profiles {
+    slurm {
+        process.executor    = 'slurm'
+        process.queue       = 'genomics'
+        singularity.enabled = true
+        workDir             = '/scratch/nf-work'
+    }
+    awsbatch {
+        process.executor          = 'awsbatch'
+        process.queue             = 'genomics-spot'
+        aws.region                = 'us-east-1'
+        aws.batch.maxSpotAttempts = 3
+        workDir                   = 's3://amzn-s3-demo-bucket/nf-work'
+    }
+}
 ```
 
-| Cloud / platform | Execution service | Notes |
+```bash
+nextflow run main.nf -profile slurm
+nextflow run main.nf -profile awsbatch -resume
+```
+
+What each line is doing for you:
+
+- **`errorStrategy` and `maxRetries`.** Exit statuses 137 to 140 usually mean the task was killed for memory or time. The task is retried, and `memory` grows with `task.attempt`. Any other failure stops the run instead of burning compute on a real bug.
+- **`aws.batch.maxSpotAttempts`.** Lets AWS Batch retry a task whose Spot instance was reclaimed. Its default is 0, so without this line a Spot reclaim is a task failure.
+- **`workDir`.** A shared file system on Slurm, an S3 prefix on AWS Batch. The AWS Batch executor requires every process to declare a container image.
+- **`-resume`.** Reuses cached task results from the work directory, so a failure at hour nine does not repeat hours one to eight.
+
+The other cloud executors are named `google-batch` and `azurebatch`.
+
+## Cloud and platform mapping
+
+```mermaid
+flowchart TB
+  Engines["Nextflow, WDL or CWL<br/>(containerised steps)"] --> AWS_["AWS: Batch or<br/>HealthOmics workflows"]
+  Engines --> GCP_["Google Cloud: Batch"]
+  Engines --> Azure_["Azure: Batch<br/>or CycleCloud"]
+  Engines --> DNAnexus_["DNAnexus<br/>(on AWS, Azure and OCI)"]
+  Engines --> HPC["On-premises Slurm"]
+```
+
+| Cloud or platform | Execution service | Notes (December 2026) |
 | --- | --- | --- |
-| **AWS** | **AWS Batch** (raw compute scheduling) or **[HealthOmics](./01-healthomics.md)** (managed Nextflow/WDL/CWL execution with built-in storage and provenance) | See [HealthOmics](./01-healthomics.md) for the managed-vs-DIY trade-off in depth |
-| **GCP** | **Google Cloud Batch** | GCP's prior genomics-specific service, **Cloud Life Sciences API, was fully retired July 8, 2025** — Batch is now the only supported path; if you see tutorials referencing Life Sciences API, they are stale |
-| **Azure** | **Azure Batch** (+ Azure CycleCloud for Slurm-style HPC clusters) | See [on-premises & hybrid](../04-cloud-platforms/06-on-prem-hybrid.md) for the CycleCloud pattern |
-| **DNAnexus** | A managed, **multi-cloud** genomics platform (runs across AWS, GCP, and Azure) with native WDL/CWL/Nextflow support and its own workflow interpreter | HIPAA/GDPR/ISO 27001/SOC 2 certified; powers the UK Biobank Research Analysis Platform at population scale — a strong option when you want managed execution without picking a single cloud |
+| **AWS** | **AWS Batch**, or **[HealthOmics](./01-healthomics.md)** workflows (managed WDL, Nextflow and CWL runs) | The only hyperscaler with a managed genomics workflow service. HealthOmics can also run Illumina DRAGEN in software mode as a task, and sells prebuilt pipelines from NVIDIA, Sentieon and others as fixed-price Ready2Run workflows |
+| **Google Cloud** | **Batch** | Cloud Life Sciences was shut down in July 2025; pipelines or tutorials that call it must move to Batch. See [Google Cloud for HLS](../04-cloud-platforms/02-gcp.md) |
+| **Azure** | **Azure Batch**, or **Azure CycleCloud** for Slurm-style clusters | Microsoft Genomics was retired in January 2025 and the Cromwell on Azure project is archived, so there is no managed genomics service. See [Azure for HLS](../04-cloud-platforms/03-azure.md) |
+| **DNAnexus** | A managed genomics platform with its own workflow runtime; WDL and CWL through dxCompiler, plus Nextflow pipelines | Its regions run on **AWS, Azure and Oracle Cloud Infrastructure**; Google Cloud is not among them. It hosts the UK Biobank Research Analysis Platform in a dedicated AWS London region. Check DNAnexus's own documentation for current compliance attestations |
 
-**Design implication:** if cloud portability matters more than any single vendor's managed
-convenience, standardize on containerized Nextflow/WDL/CWL and treat AWS Batch/HealthOmics,
-GCP Batch, Azure Batch, or DNAnexus as interchangeable execution backends — this is the
-genomics-specific instance of the [cloud portability](../04-cloud-platforms/08-portability-lock-in.md)
-principle: push the vendor-specific service to the edge, keep the workflow definition portable.
-When you need that portability across infrastructure you don't own — a multi-institution
-consortium or national genomics platform — [GA4GH's Cloud work stream](./04-genomics-data-standards.md)
-(WES, TES, TRS) adds a common API layer above these engines for exactly that case.
+**Design implication.** If portability matters more than one vendor's convenience, standardise on containerised workflows and treat these services as interchangeable back ends: push the vendor-specific part to the edge and keep the workflow definition portable (see [Portability & lock-in](../04-cloud-platforms/08-portability-lock-in.md)). When you must submit work to infrastructure you do not own, the GA4GH Workflow Execution Service, Task Execution Service and Tool Registry Service add a common API layer above the engines (see [Genomics data standards](./04-genomics-data-standards.md)).
 
-## Acceleration: DRAGEN vs Parabricks
+## Acceleration: DRAGEN and Parabricks
 
-Both dramatically cut secondary-analysis time versus CPU-only pipelines, but they make
-different trade-offs:
+Both cut secondary-analysis time from many hours to minutes. All figures below are vendor figures for the stated configuration, read in December 2026; measure on your own data before promising a turnaround time.
 
-| | Illumina DRAGEN | NVIDIA Parabricks |
+| | Illumina DRAGEN | NVIDIA Parabricks (4.8) |
 | --- | --- | --- |
-| **Hardware** | FPGA-based (bitstream), on-prem appliance or cloud instance | GPU-based, runs on any NVIDIA GPU (cloud or on-prem DGX) |
-| **Speed** | ~25 minutes for a 30× genome (vs 15+ hours CPU-only) | ~10 minutes for a 30× genome; up to 107× acceleration with multiple GPUs |
-| **Licensing/cost** | Proprietary license required; on the cloud, the **license can be ~80% of total run cost** — the compute itself is comparatively cheap | Free for research use via NVIDIA NGC; a licensed **NVIDIA AI Enterprise** tier adds enterprise support — materially cheaper at scale |
-| **Functionality breadth** | Broader — includes single-cell workflows and star-allele calling for pharmacogenomics that Parabricks doesn't match | Narrower but simpler and more cost-effective for standard germline/somatic variant calling |
+| **Hardware** | FPGA, or software mode on standard CPUs; on the sequencing instrument or in the cloud, among other deployment models | NVIDIA GPUs, on-premises or cloud |
+| **Published speed** | 34 minutes from FASTQ to VCF for a 35× whole genome (Illumina product page; hardware not stated there) | Germline analysis reduced from about 16 hours on CPU to under 10 minutes on four RTX PRO 6000 Server Edition GPUs; NVIDIA summarises this as over 100× faster than CPU-only |
+| **Licensing** | Commercial licence: pay-as-you-go or 1-, 3- or 5-year plans. The software fee is separate from compute | Freely available public container on NGC; paid enterprise support through NVIDIA AI Enterprise |
+| **Breadth** | Germline, somatic, RNA, methylation, single-cell and spatial pipelines; star-allele typing for 21 Tier-1 CPIC pharmacogenes; pangenome-anchored alignment; population genotyping | GPU versions of open-source tools: BWA-MEM, Giraffe (pangenome mapping), DeepVariant and DeepSomatic, minimap2 for long reads, STAR for RNA |
+| **Model** | A proprietary pipeline with its own algorithms | Reimplementations intended to reproduce the results of the open-source tools |
 
-**Choose DRAGEN** when you need its broader clinical functionality (pharmacogenomics,
-single-cell) and can absorb the license cost — common in accredited clinical labs already
-standardized on it. **Choose Parabricks** when standard WGS/WES secondary analysis at the
-lowest cost and GPU flexibility matters more than DRAGEN's extra functionality — see also
-[NVIDIA for HLS](../04-cloud-platforms/07-nvidia.md) for how Parabricks fits the broader
-NVIDIA healthcare stack.
+How to choose:
+
+- **Choose DRAGEN** when you need functions only it provides (for example the pharmacogenomic star-allele caller) or the laboratory is already validated on it, and budget the licence as its own line. Do not assume a ratio between licence and compute; get a quote for your volume.
+- **Choose Parabricks** when standard germline or somatic calling at low software cost matters most and you can obtain GPU capacity. The cost question shifts from licence to GPU availability and utilisation (see [NVIDIA for HLS](../04-cloud-platforms/07-nvidia.md)).
+- **Either way, a clinical laboratory re-validates** when it changes the secondary-analysis software or its version; vendor equivalence statements are evidence for that validation, not a replacement (see [Sequencing pipelines](./00-sequencing-pipelines.md)).
+
+## Failure modes and operations
+
+- **Floating container tags.** `latest` changes under you. Pin images by digest and record the digest with each result.
+- **Spot reclaims without retries.** Long alignment tasks are the most exposed. Set retries, checkpoint where the tool allows, or keep the longest step on on-demand capacity.
+- **Reference data fetched at run time.** A public bucket that changes or disappears breaks reproducibility, and some managed services block internet access by default. Stage references in your own storage and version them.
+- **Work-directory growth.** Intermediate BAM files are larger than the inputs. Put a lifecycle rule on the work bucket or scratch area.
+- **Quota and capacity.** GPU quota, FPGA instance availability and batch-service vCPU limits decide the real turnaround time more often than the benchmark does.
+- **Resume as a hidden dependency.** Cached results from an older container can be silently reused. For clinical runs, define when caching is allowed.
+- **One engine version across sites.** A consortium pipeline that passes at one site and fails at another usually differs in engine or container runtime version, not in the workflow.
+
+## Lab
+
+There is no bootcamp repository for this chapter; this exercise uses public upstream material.
+
+1. **Run on the local substrate.** `nextflow run nf-core/rnaseq -profile test,docker --outdir results` runs the public [`nf-core/rnaseq`](https://github.com/nf-core/rnaseq) pipeline on its bundled test data. Open the execution report and find the three most expensive tasks.
+2. **Break it and resume.** Interrupt the run halfway, start it again with `-resume`, and count how many tasks were served from cache.
+3. **Write a second profile.** Add a `slurm` or `awsbatch` profile following the worked example. List what changes besides the executor: container runtime, work directory, where reference data lives, credentials.
+4. **Acceleration decision.** For a laboratory running 5,000 whole genomes a year that needs pharmacogenomic star alleles, write a half-page recommendation between DRAGEN and Parabricks, naming the two numbers you would need from each vendor before deciding.
 
 ## Design guidance
 
-1. **Containerize every step**, regardless of workflow language — this is what actually
-   delivers "runs anywhere," not the language choice alone.
-2. **Decide your portability requirement before your engine.** Multi-vendor consortium work
-   pulls toward CWL; Broad/Terra-ecosystem work pulls toward WDL; general production velocity
-   pulls toward Nextflow.
-3. **Model the DRAGEN license cost explicitly** in any TCO comparison (see
-   [Trade-offs, TCO & cost](../01-foundations/03-tradeoffs-tco.md)) — it is usually the
-   dominant line item, not the compute.
-4. **Treat GCP's Life Sciences API as gone.** If you inherit an older pipeline referencing it,
-   migrating to Batch is mandatory, not optional, as of mid-2025.
+1. **Containerise every step and pin by digest.** This delivers portability; the language choice alone does not.
+2. **Decide the portability requirement before the engine.** Multi-vendor consortium work pulls toward CWL, GATK and Terra work toward WDL, general delivery speed toward Nextflow.
+3. **Keep environment differences in configuration profiles,** not in the pipeline code.
+4. **Design for failure:** retries only for resource-type failures, resumable runs, and a lifecycle rule on intermediates.
+5. **Model licence and compute as separate lines** in a TCO comparison (see [Trade-offs, TCO & cost](../01-foundations/03-tradeoffs-tco.md)), with a vendor quote for the licence.
+6. **Check retirement notices before you draw a managed service.** Cloud Life Sciences, Microsoft Genomics and the HealthOmics variant store all left the menu between 2025 and 2026.
 
 ## Check yourself
 
-1. You need the same pipeline to run unmodified across three independent research institutions' infrastructure. Which workflow language fits best, and why?
-2. Why is containerizing pipeline steps more important to portability than the choice of workflow language itself?
-3. A clinical lab already licenses DRAGEN and needs pharmacogenomic star-allele calling. Why might Parabricks not be a drop-in replacement despite being cheaper?
+1. You need the same pipeline to run unmodified on three independent institutions' infrastructure. Which workflow language fits best, and why?
+2. Why does containerising steps matter more for portability than the choice of workflow language?
+3. In the worked configuration, what happens to a task that exits with status 137, and what happens to one that exits with status 1?
+4. What is the default value of `aws.batch.maxSpotAttempts`, and what does that mean for a pipeline on Spot capacity?
+5. On which cloud providers do DNAnexus regions run, and which hyperscaler is absent?
+6. A clinical laboratory licensed for DRAGEN needs pharmacogenomic star-allele calls. Why is Parabricks not a drop-in replacement even if it is cheaper?
+7. Which three managed services named in this chapter were retired or closed in 2025 and 2026?
 
 ## Further reading
 
-- [nf-core pipelines](https://nf-co.re/) · [Cromwell (WDL engine)](https://cromwell.readthedocs.io/) · [Common Workflow Language](https://www.commonwl.org/)
-- [DNAnexus](https://www.dnanexus.com/) · [AWS HealthOmics](https://aws.amazon.com/omics/) · [Google Cloud Batch](https://cloud.google.com/batch)
-- [NVIDIA Parabricks](https://docs.nvidia.com/clara/parabricks/) · [Illumina DRAGEN](https://www.illumina.com/products/by-type/informatics-products/dragen-secondary-analysis.html)
+- [Nextflow executors](https://docs.seqera.io/nextflow/executor), [AWS Batch executor](https://docs.seqera.io/nextflow/reference/executor/aws-batch) and [caching and resuming](https://docs.seqera.io/nextflow/cache-and-resume); [nf-core pipelines](https://nf-co.re/pipelines)
+- [OpenWDL specification](https://github.com/openwdl/wdl), [Cromwell](https://cromwell.readthedocs.io/), [miniwdl](https://github.com/chanzuckerberg/miniwdl); [Common Workflow Language](https://www.commonwl.org/)
+- [DNAnexus regions](https://documentation.dnanexus.com/developer/api/regions), [dxCompiler](https://github.com/dnanexus/dxCompiler) and [Nextflow on DNAnexus](https://documentation.dnanexus.com/user/running-apps-and-workflows/running-nextflow-pipelines)
+- [AWS HealthOmics](https://aws.amazon.com/healthomics/) and [DRAGEN on HealthOmics private workflows](https://docs.aws.amazon.com/omics/latest/dev/workflows-illumina-dragen.html); [Google Cloud Batch](https://cloud.google.com/batch); [Microsoft Genomics lifecycle page](https://learn.microsoft.com/en-us/lifecycle/products/microsoft-genomics)
+- [NVIDIA Parabricks documentation](https://docs.nvidia.com/clara/parabricks/about-parabricks)
+- [Illumina DRAGEN secondary analysis](https://www.illumina.com/products/by-type/informatics-products/dragen-secondary-analysis.html)

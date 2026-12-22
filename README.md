@@ -34,14 +34,14 @@ You can already write code or build data pipelines. By the end you will:
   Part 1 first; Parts 2–3 (clinical data + compliance) are foundational; the rest build on them.
 - **Pace.** Self-paced or cohort-paced. A typical cohort runs ~10–12 weeks (roughly one
   part per week); self-paced learners go faster or slower. Budget ~30 min per chapter to
-  read (about 50 hours for all 102 chapters) and 1–3 hours per lab.
+  read (about 51 hours for all 102 chapters) and 1–3 hours per lab.
 - **Labs.** Modules link a companion lab repo or give a self-contained exercise (see the
   status table below). Labs are where the learning sticks.
 - **Assessment.** Every chapter ends with *Check yourself* questions; each part has a lab
   deliverable; the bootcamp ends with a **capstone** (Part 10) — design a multi-cloud,
   multi-jurisdiction HLS platform from a brief.
-- **Completion.** You "graduate" by completing the labs and the capstone, reviewed against
-  the rubric in Part 10.
+- **Completion.** There is no exam or certificate. You have completed the bootcamp when you
+  have lab work for your track and a capstone that holds up against the rubric in Part 10.
 
 ## How the labs work (public starter + private solution)
 
@@ -55,7 +55,7 @@ what you can run today.
   kept in a private repository for enrolled participants. This material is in progress;
   ask about current availability (see **Licensing & access**).
 
-| Lab | Starter repo (public) | Status (November 2026) | Used in |
+| Lab | Starter repo (public) | Status (December 2026) | Used in |
 | --- | --- | --- | --- |
 | FHIR interoperability | [`hls-fhir-interop`](https://github.com/anothernoise/hls-fhir-interop) | **Runnable** — SMART on FHIR app (FastAPI, tests, Dockerfile). HL7v2 conversion planned. | Parts 2, 8 |
 | RAG on GCP | [`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) | **Runnable** — general-purpose RAG starter (offline mode, evaluation scaffolding, Terraform); the exercise is adapting it to a clinical corpus. | Part 6 |

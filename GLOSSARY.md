@@ -810,3 +810,9 @@ Emergency override of normal access restrictions so a clinician can reach a reco
 
 ## ATNA
 IHE Audit Trail and Node Authentication — the profile that specifies authenticated connections between systems and a common audit-record format sent to an audit repository. Ref: [IHE ITI Technical Framework](https://profiles.ihe.net/ITI/TF/Volume1/ch-9.html). See [Security review](docs/10-sa-craft/02-security-review.md).
+
+## TEAM
+Transforming Episode Accountability Model — CMS's mandatory episode-based payment model for selected inpatient hospitals, running from 1 January 2026 to 31 December 2030. Ref: [CMS — TEAM](https://www.cms.gov/priorities/innovation/innovation-models/team-model). See [Health system operations](docs/00-orientation/04-health-system-operations.md).
+
+## BALP
+IHE Basic Audit Log Patterns — an implementation guide that profiles FHIR `AuditEvent` for common operations, so different systems record access the same way. Ref: [IHE BALP](https://profiles.ihe.net/ITI/BALP/index.html). See [Well-Architected frameworks](docs/01-foundations/01-well-architected.md).

@@ -1,143 +1,205 @@
 # OMOP Common Data Model
 
-> _Last reviewed: 2026-06-28 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
-- Describe the OMOP CDM schema and its core tables.
-- Explain why standardizing to OMOP enables cross-institution analytics and RWE.
-- Outline an ETL strategy for converting source clinical data to OMOP CDM v5.4.
+- Describe the OMOP CDM schema, its core tables and its vocabulary tables.
+- Explain why standardizing to OMOP enables cross-institution analytics and real-world evidence.
+- Explain how a concept's **domain**, not the source table or resource type, decides where a record lands.
+- Outline an ETL from source data (EHR extracts, claims or FHIR) to the CDM and the checks that make it trustworthy.
 
 ## What OMOP is and why it exists
 
-The **OMOP (Observational Medical Outcomes Partnership) Common Data Model** is an open community standard for representing observational health data — EHR records, claims, registries — in a single, consistent schema with standardized vocabularies. It is maintained by the **OHDSI** (Observational Health Data Sciences and Informatics) community. The current version is **CDM v5.4**.
+The **OMOP (Observational Medical Outcomes Partnership) Common Data Model** is an open community standard for representing observational health data (EHR records, claims, registries) in one schema with standardized vocabularies. The **OHDSI** (Observational Health Data Sciences and Informatics) community maintains it.
 
-The problem OMOP solves: every health system stores data differently. A study that works on one institution's data cannot run on another's without rewriting all the queries. OMOP fixes this by defining *one* schema and *one* set of standard vocabularies, so that an analysis written once runs **unchanged** across any OMOP-compliant dataset — at a single hospital or across a federated network of dozens.
+**Version, as of December 2026.** OHDSI names **CDM v5.5** as the current version; it was released on 25 August 2026. It is additive over v5.4: seven optional fields on existing tables, three new tables that hold vocabulary metadata, and nothing removed or renamed, so a v5.4 ETL still produces a valid CDM. OHDSI tracks tool support in two levels: the main tools (Data Quality Dashboard, Achilles, ATLAS and others) work with v5.5 tables that existed in v5.4, while support for the new fields was still being tested when this was written. Check the [support table](https://ohdsi.github.io/CommonDataModel/) before you depend on a v5.5 field.
+
+The problem OMOP solves: every health system stores data differently, so a study written for one institution's data cannot run on another's without rewriting the queries. OMOP defines one schema and one set of standard concepts, so an analysis written once runs unchanged on any conformant dataset, in one hospital or across a federated network.
 
 ```mermaid
 flowchart LR
-  S1["Hospital A<br/>(Epic)"] -->|ETL| OMOP1["OMOP CDM"]
-  S2["Hospital B<br/>(Cerner)"] -->|ETL| OMOP2["OMOP CDM"]
-  S3["Claims data"] -->|ETL| OMOP3["OMOP CDM"]
-  OMOP1 & OMOP2 & OMOP3 --> Study["One analysis<br/>(runs unchanged<br/>on all three)"]
+  S1["Hospital A<br/>(EHR extract)"] -->|"ETL"| OMOP1["OMOP CDM"]
+  S2["Hospital B<br/>(another EHR)"] -->|"ETL"| OMOP2["OMOP CDM"]
+  S3["Claims data"] -->|"ETL"| OMOP3["OMOP CDM"]
+  OMOP1 --> Study["One analysis package<br/>(runs unchanged on all three)"]
+  OMOP2 --> Study
+  OMOP3 --> Study
 ```
 
-This is what makes OMOP the foundation for **real-world evidence (RWE)** at scale and for federated studies where data never leaves each institution — only the analytic results are shared.
+In a federated study the data never leaves each institution; only aggregate results are shared. That is the property that makes OMOP the usual foundation for multi-site **real-world evidence (RWE)**. It is a model for observational data: interventional trial data submitted to regulators follows the CDISC standards instead (see [clinical trial technology](./12-clinical-trial-tech.md)).
 
 ## The schema: core tables
 
-OMOP is **person-centric**. Everything ties back to a `person`, and every clinical fact is timestamped and coded to a standard concept.
+OMOP is **person-centric**. Every clinical event row carries a `person_id`, a date and a standard concept.
 
 | Table | Holds | Notes |
 | --- | --- | --- |
-| `person` | One row per patient | Demographics, with concept-coded gender/race/ethnicity |
-| `observation_period` | Spans when a person is "observed" | Critical: you can only make claims about data inside these windows |
-| `visit_occurrence` | Encounters / visits | Inpatient, outpatient, ER |
-| `condition_occurrence` | Diagnoses / problems | Coded to SNOMED CT standard concepts |
-| `drug_exposure` | Medications, immunizations | Coded to RxNorm |
-| `procedure_occurrence` | Procedures | Coded to SNOMED CT / CPT4 |
-| `measurement` | Labs, vitals, quantitative results | Coded to LOINC, with value + unit |
-| `observation` | Clinical facts that aren't measurements | Social history, symptoms |
-| `death` | Death records | |
+| `person` | One row per patient | Demographics as concepts; a person with no birth year is dropped by convention |
+| `observation_period` | Spans during which a person's events are reliably captured | Analyses are only valid inside these windows |
+| `visit_occurrence`, `visit_detail` | Encounters and their parts | Inpatient, outpatient, emergency; an ICU stay within an admission |
+| `condition_occurrence` | Diagnoses, signs and symptoms | Standard concepts mostly from SNOMED CT |
+| `drug_exposure` | Medications and vaccines | Standard concepts from RxNorm and its extension |
+| `procedure_occurrence` | Procedures | SNOMED CT, CPT4, HCPCS and others |
+| `measurement` | Labs, vitals, quantitative results | LOINC, with value and unit concepts |
+| `observation` | Clinical facts that fit no other domain | Social history, family history, some survey answers |
+| `device_exposure`, `specimen`, `note`, `death` | Devices, specimens, free text, death | |
+| `drug_era`, `condition_era` | Derived continuous spans | Built from the event tables |
 
-### The vocabulary tables (the heart of OMOP)
+### The vocabulary tables (the core of OMOP)
 
-OMOP's power comes from its **standardized vocabulary** tables (`concept`, `concept_relationship`, `concept_ancestor`, `vocabulary`). Every source code (an ICD-10-CM diagnosis, a local lab code) is mapped to a **standard concept** (usually SNOMED CT for conditions, RxNorm for drugs, LOINC for measurements).
+OMOP's value comes from its **standardized vocabularies**, downloaded from [Athena](https://athena.ohdsi.org/) and loaded into `concept`, `concept_relationship`, `concept_ancestor`, `vocabulary` and `domain`.
+
+- Every code in every supported vocabulary is a **concept** with its own integer `concept_id`. The `concept_id` is an OMOP key, not the source code; the source code is in `concept_code`.
+- For each clinical meaning one concept is designated **Standard**. Atrial fibrillation exists as ICD-9-CM `427.31`, Read `G573000`, a MeSH code and SNOMED `49436004`; only the SNOMED concept is Standard. The others are source concepts linked to it by a **"Maps to"** relationship.
+- Where no equivalent exists, the mapping goes "up-hill" to a broader concept and detail is lost: ICD-10-CM `W61.51` (bitten by goose) maps to SNOMED "Peck by bird".
+- `concept_ancestor` stores the full hierarchy, including each concept as its own descendant, so "any kind of atrial arrhythmia" is one join.
 
 ```mermaid
 flowchart LR
-  Source["Source code<br/>ICD-10-CM E11.9"] -->|"'Maps to' relationship"| Standard["Standard concept<br/>SNOMED 44054006<br/>(Type 2 diabetes)"]
-  Standard -->|concept_ancestor| Roll["Roll-up queries<br/>(all diabetes)"]
+  Source["Source concept<br/>ICD-9-CM 427.31"] -->|"Maps to"| Standard["Standard concept<br/>SNOMED 49436004<br/>(atrial fibrillation)"]
+  Standard -->|"concept_ancestor"| Roll["Roll-up queries<br/>(all atrial arrhythmias)"]
 ```
 
-The `concept_ancestor` table enables hierarchical queries: "find everyone with *any* form of diabetes" walks the SNOMED hierarchy automatically. This is why OMOP analytics are so much more powerful than raw ICD-10 queries. See [Clinical terminologies](./03-terminologies.md) for the underlying code systems.
+Event rows keep both sides: the standard concept in `*_concept_id`, the mapped-from concept in `*_source_concept_id` and the verbatim code in `*_source_value`. See [clinical terminologies](./03-terminologies.md) for the underlying code systems.
+
+### Domain routing: the rule that surprises people
+
+Each standard concept has exactly one **domain** (Condition, Drug, Procedure, Measurement, Observation, Device and so on), and the domain decides the target table. The source table does not.
+
+| Source record | Mapped standard concept's domain | Lands in |
+| --- | --- | --- |
+| Diagnosis code for a disease | Condition | `condition_occurrence` |
+| A drug billed with a procedure code (a "procedure drug") | Drug | `drug_exposure` |
+| An ICD code that describes a procedure or a history-of fact | Procedure or Observation | `procedure_occurrence` or `observation` |
+| A CPT4 or HCPCS line that is really a device or a lab test | Device or Measurement | `device_exposure` or `measurement` |
+
+An ETL that copies "all rows of the diagnosis table" into `condition_occurrence` is wrong by design. Join to `concept`, read `domain_id`, and route each row.
+
+### Worked example: a cohort query
+
+Everyone with atrial fibrillation or any more specific form of it, first diagnosed while under observation:
+
+```sql
+WITH af AS (
+  SELECT ca.descendant_concept_id AS concept_id
+  FROM concept c
+  JOIN concept_ancestor ca ON ca.ancestor_concept_id = c.concept_id
+  WHERE c.vocabulary_id   = 'SNOMED'
+    AND c.concept_code    = '49436004'   -- atrial fibrillation
+    AND c.standard_concept = 'S'
+)
+SELECT co.person_id,
+       MIN(co.condition_start_date) AS index_date
+FROM condition_occurrence co
+JOIN af ON af.concept_id = co.condition_concept_id
+JOIN observation_period op
+  ON op.person_id = co.person_id
+ AND co.condition_start_date BETWEEN op.observation_period_start_date
+                                 AND op.observation_period_end_date
+GROUP BY co.person_id;
+```
+
+The same SQL runs on any OMOP instance because table names, column names and concept identifiers are the same everywhere. A real study would add a minimum prior-observation requirement before the index date; ATLAS generates that logic for you.
 
 ## ETL: converting source data to OMOP
 
-Converting source data to OMOP ("the OMOP ETL") is the central engineering effort. The OHDSI community provides conventions (THEMIS) and tooling, but every source system needs custom mapping work.
+The ETL is the central engineering effort, and most of the effort is mapping, not code.
 
 ```mermaid
 flowchart LR
-  Raw["Source data<br/>(EHR / claims)"] --> Stage["Staging<br/>(cleaned, conformed)"]
-  Stage --> Map["Code mapping<br/>(source → standard concepts)"]
-  Map --> CDM["OMOP CDM tables"]
+  Raw["Source data<br/>(EHR, claims, FHIR)"] --> Stage["Staging<br/>(cleaned, conformed)"]
+  Stage --> Map["Code mapping<br/>(source to standard concepts)"]
+  Map --> Route["Domain routing"]
+  Route --> CDM["OMOP CDM tables"]
   CDM --> QA["Data quality<br/>(Achilles, DQD)"]
 ```
 
-Key steps and tools:
+1. **Profile and design.** White Rabbit scans the source and reports tables, fields and value frequencies; Rabbit-in-a-Hat turns that into a documented source-to-CDM design.
+2. **Map the codes.** Standard codes map through `concept_relationship`. Local codes (in-house lab codes, free-text units) need a curated mapping; Usagi suggests candidates by text similarity for a human to confirm. Records with no mapping get `concept_id` 0 and keep their source value.
+3. **Follow the conventions.** [THEMIS](https://ohdsi.github.io/Themis/) and the per-table conventions settle recurring questions so that sites make the same choices.
+4. **Build observation periods.** In claims, use enrolment spans. In EHR data the concept rarely exists, and the convention is to infer it from the earliest and latest events.
+5. **Check quality.** [Achilles](https://github.com/OHDSI/Achilles) characterizes the database. The [Data Quality Dashboard](https://github.com/OHDSI/DataQualityDashboard) runs more than 3,500 checks and is required before a database joins an OHDSI network study.
+6. **Record versions.** `cdm_source` holds the CDM version and the vocabulary version the instance was built with.
 
-1. **Map the vocabularies** — use the OMOP vocabulary tables (downloaded from [Athena](https://athena.ohdsi.org/)) to translate every source code to a standard concept. Track and report unmapped codes.
-2. **Build observation periods** — derive the windows during which each person is observed; analyses depend on these.
-3. **Run data quality checks** — [Achilles](https://github.com/OHDSI/Achilles) (data characterization) and the [Data Quality Dashboard](https://github.com/OHDSI/DataQualityDashboard) (DQD) catch ETL errors systematically.
-4. **Validate against the analytics tools** — if [ATLAS](https://github.com/OHDSI/Atlas) can build a cohort on your CDM, the ETL is structurally sound.
+### FHIR as a source
 
-## OMOP on the cloud
+OMOP ETLs have traditionally read EHR relational extracts and claims files. [FHIR](./01-fhir.md) is a growing source because [Bulk Data](./01-fhir.md) export is a regulated, vendor-neutral way out of an EHR. The two models do different jobs. FHIR is for exchange (a resource per record, most elements optional); OMOP is for analysis (person-centric, standard concepts). The mapping is a transformation, not a rename.
 
-OMOP is just a relational schema, so it runs anywhere — but at RWD scale (millions of patients, billions of rows) you want a lakehouse or warehouse:
+The usual starting points by resource type are below, but the final table is still decided by the domain of the mapped concept:
 
-- **Databricks** — OMOP on Delta Lake; OHDSI has published Spark-based tooling.
-- **Snowflake** — OMOP as native tables; strong for SQL-heavy analytics and data sharing.
-- **BigQuery** — Google publishes OMOP-on-BigQuery patterns.
+| FHIR resource | Usual OMOP target | Watch for |
+| --- | --- | --- |
+| `Patient` | `person` | Race and ethnicity live in extensions |
+| `Encounter` | `visit_occurrence`, `visit_detail` | Nested encounters via `partOf` |
+| `Condition` | `condition_occurrence` | Some codes route to `observation` or `procedure_occurrence` |
+| `MedicationRequest`, `MedicationAdministration`, `Immunization` | `drug_exposure` | An order is not an administration; record the type concept |
+| `Observation` | `measurement` or `observation` | Decided by the LOINC concept's domain, not by `category` |
+| `Procedure` | `procedure_occurrence` | Drug and device concepts route elsewhere |
 
-See [OMOP on the cloud](../05-data-platforms/01-omop-on-cloud.md) and the [`hls-lakehouse-rwd`](https://github.com/anothernoise/hls-lakehouse-rwd) lab for the lakehouse build.
+HL7's Vulcan accelerator publishes a **FHIR to OMOP implementation guide** (version 2.0.0, STU 1, December 2026) with mapping guidance, sample StructureMaps and a FHIR representation of the OMOP tables. Start there. A practical pipeline flattens FHIR first with [SQL-on-FHIR](./07-sql-on-fhir.md) ViewDefinitions and then maps tidy tables into the CDM.
 
-## FHIR → OMOP
+## Trade-offs
 
-Most modern source data arrives as [FHIR](./01-fhir.md), so **FHIR → OMOP** is now the most common OMOP ETL. The two models serve different jobs — FHIR is for *exchange* (resource-per-record, mostly optional fields), OMOP is for *analysis* (person-centric, standard-concept-coded) — so mapping is a real transformation, not a rename.
+| Choose | When | Cost |
+| --- | --- | --- |
+| OMOP | Multi-site observational research, reuse of OHDSI tools, federated studies | Mapping effort; lossy for detail that has no standard concept; not designed for operational reporting |
+| Query FHIR directly (flattened) | Operational analytics close to the source, one organization | No shared vocabulary layer; every query handles code variation itself |
+| A custom warehouse model | Finance, operations, enterprise reporting | Nothing is portable to other institutions |
 
-```mermaid
-flowchart LR
-  FHIR["FHIR resources"] --> Map["Resource → CDM table mapping"]
-  Map --> Concept["Codes → OMOP standard concepts"]
-  Concept --> CDM["OMOP CDM"]
-```
+Many platforms keep all three: FHIR-shaped silver tables, an OMOP gold layer for research and marts for operations. See [OMOP on the cloud](../05-data-platforms/01-omop-on-cloud.md) for the platform build.
 
-Typical resource-to-table mappings:
+## Failure modes
 
-| FHIR resource | OMOP table |
-| --- | --- |
-| `Patient` | `person` |
-| `Encounter` | `visit_occurrence` |
-| `Condition` | `condition_occurrence` |
-| `MedicationRequest` / `MedicationStatement` | `drug_exposure` |
-| `Observation` (lab/vital) | `measurement` |
-| `Observation` (other) | `observation` |
-| `Procedure` | `procedure_occurrence` |
-
-Practical guidance:
-
-- **Codes still need mapping.** A FHIR `Condition` coded in ICD-10-CM must be mapped to the OMOP **standard** SNOMED concept via the vocabulary tables — FHIR conformance does not give you OMOP standard concepts for free.
-- **Flatten first.** Export with [Bulk Data](./01-fhir.md) and flatten via [SQL-on-FHIR](./07-sql-on-fhir.md) ViewDefinitions, then map the tidy tables into the CDM — far simpler than parsing nested FHIR in the ETL.
-- **Derive what OMOP needs.** OMOP requires `observation_period`; FHIR has no direct equivalent, so derive it from encounter/claim spans.
-- **Reuse community work.** OHDSI maintains FHIR-to-OMOP conventions and tooling — start there rather than inventing mappings.
-- **Track unmapped data** as always (see [terminologies](./03-terminologies.md)).
+- **Unmapped codes hidden by a healthy code count.** A handful of unmapped local lab codes can account for a large share of the rows. Report mapping coverage by record count, per domain.
+- **Wrong observation periods.** Too wide, and people look event-free when they were simply elsewhere; too narrow, and outcomes vanish. Document the rule you used.
+- **Vocabulary drift.** A new vocabulary release can deprecate concepts and change mappings. Pin the release, re-run the mapping on upgrade, and compare counts before and after.
+- **Source-table routing.** Described above; it silently misplaces procedure drugs and history-of codes.
+- **Duplicate people.** Merging sources without identity resolution duplicates persons and distorts every count and rate; see [identity matching](./13-patient-provider-identity.md).
+- **De-identification side effects.** Date shifting applied per table instead of per person breaks temporal logic.
 
 ## The OHDSI analytics ecosystem
 
-Standardizing to OMOP unlocks a mature open-source toolset — the real payoff:
+- **ATLAS**: web application for concept sets, cohort definitions and characterization.
+- **HADES**: R packages for population-level estimation and patient-level prediction.
+- **Achilles, Data Quality Dashboard, ARES**: characterization, quality checks and their display.
 
-- **ATLAS** — web UI for cohort definition, characterization, and analysis.
-- **HADES** — R packages for population-level estimation and patient-level prediction.
-- **Achilles / DQD** — data quality and characterization.
-
-These tools work on *any* OMOP CDM, which is the whole point: build the ETL once, inherit the entire ecosystem. See [OHDSI end-to-end: from cohort to calibrated evidence](../05-data-platforms/06-ohdsi-study-package.md) for how these tools chain into an actual defensible study, including cohort diagnostics and negative-control calibration.
+These tools work on any OMOP CDM, which is the point: build the ETL once and inherit the toolset. [OHDSI end-to-end](../05-data-platforms/06-ohdsi-study-package.md) shows how they chain into a defensible study.
 
 ## Lab
 
-See [`hls-lakehouse-rwd`](https://github.com/anothernoise/hls-lakehouse-rwd) — builds a medallion lakehouse that lands source data and transforms it to OMOP CDM v5.4 on Databricks and Snowflake.
+The [`hls-lakehouse-rwd`](https://github.com/anothernoise/hls-lakehouse-rwd) repository is a scaffold (build-out planned). For a larger worked system, [`hls-variant-store-aws`](https://github.com/anothernoise/hls-variant-store-aws) joins genomic variants to OMOP tables. The exercise below needs neither.
+
+1. Install OHDSI's [Eunomia](https://github.com/OHDSI/Eunomia) R package, which provides small sample OMOP datasets, or load any OMOP sample into a local database.
+2. Run the cohort query above, substituting a condition that exists in the sample. Count persons with and without the `observation_period` join and explain the difference.
+3. Pick three rows from `procedure_occurrence` and three from `drug_exposure`. For each, look up the standard concept's `domain_id` and the source vocabulary. Did any arrive from a "wrong" source table?
+4. Compute mapping coverage: the share of `condition_occurrence` rows with `condition_concept_id = 0`.
+
+## Design guidance
+
+- Treat OMOP as the research gold layer, not as the operational store or the system of record.
+- Route by concept domain; never by source table or FHIR resource type alone.
+- Keep `*_source_value` and `*_source_concept_id` populated so a mapping can be audited and redone.
+- Publish mapping coverage and Data Quality Dashboard results with every release of the CDM.
+- Pin the CDM and vocabulary versions; record both in `cdm_source`. Target v5.4-compatible fields until the tools you rely on support v5.5 features.
+- Budget for vocabulary and mapping maintenance as an ongoing cost, not a one-time project.
 
 ## Check yourself
 
 1. Why can an analysis written for one OMOP dataset run unchanged on another institution's data?
-2. What is the role of the `concept_ancestor` table, and what kind of query does it make easy that raw ICD-10 cannot?
-3. Why are `observation_period` rows essential before you can make any epidemiological claim from OMOP data?
+2. What is the difference between a `concept_id` and a `concept_code`, and between a source concept and a standard concept?
+3. A chemotherapy drug is billed with a HCPCS procedure code. Which CDM table does the record belong in, and what decides that?
+4. What does `concept_ancestor` make easy that a list of ICD-10 codes does not?
+5. Why must events fall inside an `observation_period` before you make an epidemiological claim?
+6. What changed between CDM v5.4 and v5.5, and does a v5.4 ETL need rewriting?
 
 ## Further reading
 
-- [OMOP CDM v5.4 specification](https://ohdsi.github.io/CommonDataModel/cdm54.html)
-- [The Book of OHDSI](https://ohdsi.github.io/TheBookOfOhdsi/)
-- [Athena — OMOP vocabularies](https://athena.ohdsi.org/)
-- [OHDSI tools (ATLAS, HADES, Achilles)](https://www.ohdsi.org/software-tools/)
-- [Building knowledge graphs & ontologies for HLS](../05-data-platforms/09-knowledge-graphs-ontologies.md) — when `concept_ancestor` is enough, and when a graph is warranted
+- [OMOP CDM documentation](https://ohdsi.github.io/CommonDataModel/) · [CDM v5.5 specification](https://ohdsi.github.io/CommonDataModel/cdm55.html) · [changes from v5.4](https://ohdsi.github.io/CommonDataModel/cdm55Changes.html)
+- [The Book of OHDSI](https://ohdsi.github.io/TheBookOfOhdsi/) (chapters 4 to 6: CDM, vocabularies, ETL)
+- [Athena: OMOP vocabularies](https://athena.ohdsi.org/) · [THEMIS conventions](https://ohdsi.github.io/Themis/)
+- [HL7 Vulcan FHIR to OMOP implementation guide](https://hl7.org/fhir/uv/omop/)
+- [HADES](https://ohdsi.github.io/Hades/) · [ATLAS](https://github.com/OHDSI/Atlas) · [White Rabbit and Rabbit-in-a-Hat](https://github.com/OHDSI/WhiteRabbit) · [Usagi](https://github.com/OHDSI/Usagi)
+- [Building knowledge graphs & ontologies for HLS](../05-data-platforms/09-knowledge-graphs-ontologies.md): when `concept_ancestor` is enough and when a graph is warranted

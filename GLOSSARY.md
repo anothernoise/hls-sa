@@ -324,7 +324,7 @@ A retrieval-augmented generation pattern that retrieves from a knowledge graph (
 The bronze (raw, immutable) → silver (cleaned, conformed) → gold (analytics-ready, e.g. OMOP) layering pattern for refining data in a lakehouse. Ref: [Databricks — medallion](https://www.databricks.com/glossary/medallion-architecture).
 
 ## MLLP
-Minimal Lower Layer Protocol — the TCP framing that wraps HL7v2 messages between systems; not natively receivable by a plain HTTP endpoint. Ref: [HL7 v2 / MLLP](https://www.hl7.org/implement/standards/product_brief.cfm?product_id=185).
+Minimal Lower Layer Protocol — the TCP framing that wraps HL7v2 messages between systems; not natively receivable by a plain HTTP endpoint. It provides framing only — no encryption or authentication, so those come from the network layer (VPN or TLS). Ref: [HL7 v2 / MLLP](https://www.hl7.org/implement/standards/product_brief.cfm?product_id=185).
 
 ## MLOps
 The practice of reproducible model training, versioned artifacts, controlled deployment, and continuous monitoring (drift) for production ML; for clinical AI it also carries regulatory traceability. Ref: [Google — MLOps](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning).
@@ -336,7 +336,7 @@ Medical Open Network for AI — an open-source PyTorch framework for medical-ima
 Medical Record Number — the unique patient identifier assigned by a healthcare organisation; one of the 18 HIPAA Safe Harbor identifiers.
 
 ## NCPDP
-National Council for Prescription Drug Programs — the standards body for pharmacy transactions; its Telecommunication (D.0) and Formulary & Benefit standards govern pharmacy claims and PBM messaging. Ref: [ncpdp.org](https://ncpdp.org/).
+National Council for Prescription Drug Programs — the standards body for pharmacy transactions; its Telecommunication (D.0) and Formulary & Benefit standards govern pharmacy claims and PBM messaging. Telecommunication F6 replaces D.0: it may be used from 11 August 2027 and is mandatory from 11 February 2028 ([final rule](https://www.govinfo.gov/content/pkg/FR-2024-12-13/html/2024-29138.htm)). Ref: [ncpdp.org](https://ncpdp.org/).
 
 ## NFR
 Non-Functional Requirement — a measurable requirement for *how well* a system performs (availability, latency, security, cost, compliance); NFRs drive most architecture. Ref: [arc42 — quality requirements](https://docs.arc42.org/section-10/).
@@ -797,3 +797,10 @@ The European Medicines Agency's federated network for generating real-world evid
 
 ## Biolink Model
 Open data model defining the types of entities and associations in biological knowledge graphs, used to make graphs from different sources interoperable. Ref: [Biolink Model](https://biolink.github.io/biolink-model/). See [Knowledge graphs & ontologies](docs/05-data-platforms/09-knowledge-graphs-ontologies.md).
+
+## AIAST
+The HL7 security label for "Artificial Intelligence asserted" content, placed in a FHIR resource's `meta.security` to mark data that an AI system produced. Ref: [HL7 AI Transparency on FHIR](https://hl7.org/fhir/uv/aitransparency/). See [AI with FHIR](docs/02-interoperability/08-ai-with-fhir.md).
+
+## CARIN Blue Button
+The FHIR implementation guide for sharing payer claims data with members, represented as `ExplanationOfBenefit` resources. CMS recommends it for the Patient Access API but does not require it. Ref: [CARIN Blue Button IG](https://hl7.org/fhir/us/carin-bb/). See [FHIR R4](docs/02-interoperability/01-fhir.md).
+

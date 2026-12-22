@@ -1,160 +1,185 @@
 # Capstone exemplar (worked example)
 
-> _Last reviewed: 2026-06-29 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
 - Calibrate your own capstone submission against a complete worked example.
-- See how the seven deliverables and five design questions come together in one design.
-- Self-score a submission against the Part 10 rubric before it's reviewed.
+- See how the seven deliverables and the six design questions of the brief come together in one design.
+- Score a submission against the capstone rubric before it is reviewed, and name its weakest point.
 
-## What this is (and isn't)
+## What this is (and is not)
 
-This is **one credible answer** to the [capstone brief](./03-capstone.md) — not *the* answer.
-It exists so you can calibrate: read it *after* you've drafted your own, and compare
-structure and rigor, not the specific technology choices (a different cloud, a different AI
-feature, or a different dominant quality attribute can all be equally "good" if defended
-well). Read the [Reference architectures overview](../09-reference-architectures/00-overview.md)
-first — this exemplar follows the same seven-section shape.
+This is **one credible answer** to the [capstone brief](./03-capstone.md), not the answer. Read it after you have drafted your own, and compare structure and rigour, not technology choices. A different cloud, a different AI feature or a different dominant quality attribute can be equally good if it is defended as well. The exemplar follows the seven-section shape of the [reference architectures](../09-reference-architectures/00-overview.md).
+
+The company, its volumes and its budget are fictional. Regulatory statements are as of December 2026.
 
 ## 1. Requirements summary
 
-**Problem.** MedBridge Health runs a patient-facing app and a clinician portal, integrates
-with hospital EHRs, and wants AI features and RWE partnerships. It serves US and Canadian
-patients today and is opening a pilot in Germany next year.
+**Problem.** MedBridge Health runs a patient-facing app and a clinician portal, integrates with hospital EHRs, and wants AI features and real-world-evidence (RWE) partnerships. It serves US and Canadian patients and is opening a pilot in Germany next year.
 
-**Scope.** In: patient app, clinician portal, EHR ingestion, one AI feature, an RWD/RWE data
-layer. Out: billing/revenue-cycle systems, the EHR itself.
+**Scope.** In: patient app, clinician portal, EHR ingestion, one AI feature, an RWD/RWE data layer. Out: billing and revenue-cycle systems, and the EHR itself.
 
-**Stakeholders.** Clinicians (chart access, alert fatigue), patients (access, consent),
-compliance/privacy officer, CISO, CFO (run cost), RWE research partners.
+**Stakeholders.** Clinicians (chart access, alert burden), patients (access, consent), privacy officer, CISO, CFO, RWE research partners, and the partner hospitals' integration teams.
 
-**Functional requirements (excerpt).** FR-01: clinicians can search a patient's problem list
-and meds via the portal. FR-02: patients can view their own record and message their care
-team. FR-03: the platform ingests HL7v2 ADT + FHIR from partner EHRs. FR-04: an AI feature
-summarizes a patient's chart for the clinician on login.
+**Functional requirements (excerpt).** FR-01: clinicians can search a patient's problems and medications in the portal. FR-02: patients can view their own record and message their care team. FR-03: the platform ingests HL7v2 ADT and results, and FHIR, from partner EHRs. FR-04: the portal shows a generated summary of the patient's chart to the clinician.
 
-**Non-functional requirements (excerpt — see [discovery template](./00-discovery-requirements.md)):**
+**Non-functional requirements (excerpt; see the [discovery template](./00-discovery-requirements.md)):**
 
 | ID | Requirement | Source |
 | --- | --- | --- |
-| NFR-01 | PHI encrypted at rest (AES-256, CMK) and in transit (TLS 1.2+) | HIPAA |
-| NFR-02 | US patient data resides in US regions; Canadian in Canadian regions; German (pilot) in EU regions | [Regional compliance](../03-compliance/05-regional-compliance.md) |
-| NFR-03 | Clinician portal FHIR read P95 < 500 ms | Clinical stakeholders |
-| NFR-04 | Audit trail for all PHI access, retained 6 years | HIPAA §164.312(b) |
-| NFR-05 | AI chart summary must cite source resources and support human override | Clinical safety, [RAG best practices](../06-ai-ml/02-rag-clinical.md) |
-| NFR-06 | Run cost < $15k/month at current volume (50-bed pilot health system) | CFO |
+| NFR-01 | PHI encrypted at rest with customer-managed keys and in transit with TLS 1.2+ | HIPAA Security Rule (addressable) and security policy |
+| NFR-02 | US data stays in US regions, Canadian data in Canadian regions, German pilot data in EU regions, including logs, backups and model inference | Customer contracts and privacy officer; see [regional compliance](../03-compliance/05-regional-compliance.md) |
+| NFR-03 | Portal FHIR read P95 under 500 ms at peak | Clinical stakeholders |
+| NFR-04 | Every PHI access is logged and reviewed (HIPAA §164.312(b), §164.308(a)(1)(ii)(D)); logs kept six years | Regulation for the logging; **company policy** for the six years |
+| NFR-05 | The chart summary cites the resources it used and can be dismissed or corrected | Clinical safety; [clinical RAG](../06-ai-ml/02-rag-clinical.md) |
+| NFR-06 | A new EHR message is visible in the FHIR store within 5 minutes (P99). The summary is built from the FHIR store at request time, cached for at most 15 minutes, and shows its "as of" time | CMIO |
+| NFR-07 | Cloud run cost under $15,000 a month at pilot volume (one 50-bed hospital) | CFO |
 
-## 2. Architecture — C4 context & container
+NFR-06 exists because a summary that silently misses this morning's lab result is worse than no summary.
 
-```mermaid
-flowchart LR
-  Clinician["Clinician<br/>[Person]"] -->|"portal"| Sys["MedBridge Platform<br/>[Software System]"]
-  Patient["Patient<br/>[Person]"] -->|"app"| Sys
-  EHR["Hospital EHR<br/>[External System]"] -->|"HL7v2/FHIR"| Sys
-  Sys -->|"tokenized extract"| RWEpartner["RWE research partner<br/>[External System]"]
-```
+## 2. Architecture: context and containers
 
 ```mermaid
 flowchart LR
-  EHR["Hospital EHR"] -->|"HL7v2 MLLP"| Conv["HL7v2→FHIR converter"]
-  Conv --> FHIRstore["Managed FHIR store<br/>(region-pinned per patient population)"]
-  FHIRstore -->|"REST/SMART"| Portal["Clinician portal"]
-  FHIRstore -->|"REST/SMART"| App["Patient app"]
-  FHIRstore -->|"Bulk $export"| Lake["Lakehouse<br/>(OMOP gold)"]
-  Lake -->|"RAG retrieval"| AI["Chart-summary RAG<br/>(self-hosted model)"]
-  AI --> Portal
-  Lake -->|"tokenized"| Share["Secure data share"] --> RWEpartner["RWE partner"]
+  Clinician["Clinician"] -->|"portal"| Sys["MedBridge platform"]
+  Patient["Patient"] -->|"app"| Sys
+  EHR["Hospital EHR"] -->|"HL7v2 and FHIR"| Sys
+  Sys -->|"tokenized extract"| Partner["RWE research partner"]
 ```
 
-*(This is the L1/L2 pair the [C4 chapter](../01-foundations/02-c4-and-adrs.md) calls for —
-one box for "everyone," one for the engineering/security review.)*
+One regional stack per jurisdiction, identical by construction:
 
-## 3. Key ADRs (three of six)
+```mermaid
+flowchart TB
+  EHR["Hospital EHR<br/>interface engine"] -->|"HL7v2 over MLLP, VPN"| Conv["MLLP adapter and<br/>HL7v2 to FHIR pipeline"]
+  Conv --> Store["Regional FHIR store"]
+  Store -->|"SMART on FHIR"| Apps["Portal and patient app<br/>backends"]
+  Store -->|"patient-scoped read<br/>at request time"| Sum["Chart-summary service<br/>self-hosted model"]
+  Sum --> Apps
+  Store -->|"streaming export"| Lake["Regional lakehouse<br/>OMOP"]
+  Lake -->|"tokenized, de-identified"| Share["Secure data share"]
+```
 
-- **ADR-01: Region-pinned managed FHIR stores per population**, not one global store.
-  *Rationale:* NFR-02 forces residency; a single global FHIR store would violate it for at
-  least one population. *Trade-off:* three smaller stores to operate instead of one, but each
-  is simpler and residency is structurally enforced, not policy-enforced.
-- **ADR-02: Self-hosted RAG model (NIM) for the chart-summary feature**, not a managed
-  external API. *Rationale:* NFR-05 plus HIPAA/GDPR — PHI must stay in-boundary; see
-  [RAG over clinical corpora](../06-ai-ml/02-rag-clinical.md). *Trade-off:* more infrastructure
-  to run than calling a hosted API, in exchange for no new business associate/processor.
-- **ADR-03: Tokenized linkage for the RWE partnership**, not raw data transfer. *Rationale:*
-  the partner must never receive identified PHI; tokenization (see
-  [RWD/RWE](../05-data-platforms/02-rwd-rwe.md)) lets both sides link records without either
-  exposing identities. *Trade-off:* match-rate tuning overhead vs. a much smaller BAA/DPA
-  surface.
+The summary service reads the patient's resources from the FHIR store when the chart is opened. It does not read the lakehouse, so analytics latency cannot make the summary stale.
+
+## 3. Key ADRs
+
+- **ADR-01: one region-pinned FHIR store per population**, not one global store. *Why:* NFR-02. *Trade-off:* three stacks to operate; in return, residency is enforced by structure, not by policy.
+- **ADR-02: Google Cloud as the single cloud, no on-premises footprint.** *Why:* the Cloud Healthcare API offers managed FHIR and HL7v2 stores in Iowa, Montréal, Toronto and Frankfurt (checked on Google's regions page, December 2026), so one API and one set of infrastructure code serve all three jurisdictions ([Google Cloud](../04-cloud-platforms/02-gcp.md)). Hospitals keep their own interface engines and connect over VPN, so [hybrid](../04-cloud-platforms/06-on-prem-hybrid.md) stops at their edge. *Alternatives:* Azure Health Data Services and AWS HealthLake were assessed the same way (is the managed FHIR service offered in a region of each jurisdiction, and is it on the BAA list?); either can be the right answer if that check passes on the day you run it. A multi-cloud design was rejected because a twelve-person engineering team cannot run two. *Trade-off:* Google has retired several healthcare-branded services, so the design uses only the core stores and keeps HL7v2 mapping and AI in code the team owns ([portability](../04-cloud-platforms/08-portability-lock-in.md)). *Open item:* confirm GPU capacity in each region before the Canadian and German launches.
+- **ADR-03: a self-hosted model for the summary**, not an external model API. *Why:* NFR-02 covers inference, and it avoids adding a business associate and processor. *Trade-off:* the team owns GPU capacity, patching and evaluation ([NVIDIA](../04-cloud-platforms/07-nvidia.md)).
+- **ADR-04: build the summary from a live, patient-scoped FHIR read**, not from a nightly bulk export. *Why:* NFR-06. *Trade-off:* each summary costs a FHIR query and a generation, bounded by the 15-minute cache.
+- **ADR-05: tokenized linkage for the RWE partnership**, not raw data transfer ([RWD and RWE](../05-data-platforms/02-rwd-rwe.md)). *Trade-off:* match-rate tuning, against a much smaller contractual and breach surface.
+- **ADR-06: the summary's intended use is to restate the record, not to recommend.** See section 4.
 
 ## 4. Compliance mapping
 
-| Control | Regime(s) | How |
+| Control | Regime | How |
 | --- | --- | --- |
-| Region-pinned storage | HIPAA, PIPEDA/PHIPA, GDPR | ADR-01: per-population managed FHIR stores |
-| Article 9 lawful basis (Germany) | GDPR | Care relationship = Art. 9(2)(h); explicit consent for RWE secondary use |
-| Self-hosted AI, no PHI egress | HIPAA, GDPR | ADR-02 |
-| Tokenized RWE sharing | HIPAA (min. necessary), GDPR | ADR-03 |
-| Audit trail 6 years | HIPAA §164.312(b) | Immutable logs on every FHIR store |
-| Future AI transparency | ONC HTI-1 (US), EU AI Act (Germany pilot) | MLOps pipeline emits source attributes; human-override UI satisfies human-oversight design requirement — see the [decision guide](../03-compliance/06-compliance-decision-guide.md) triage that surfaced both regimes |
+| Region-pinned storage, logs, backups and inference | Contracts; GDPR transfer rules; Canadian provincial expectations | ADR-01, ADR-03; organization policy blocks resource creation outside the allowed regions |
+| Lawful basis in Germany | GDPR Article 9 | Care: Article 9(2)(h). RWE secondary use: explicit consent, recorded per patient ([consent architecture](../03-compliance/09-consent-management-architecture.md)) |
+| Business associate agreements | HIPAA | Cloud provider only; no model vendor (ADR-03) |
+| De-identified, tokenized sharing | HIPAA de-identification; GDPR | ADR-05; expert determination before the first release ([de-identification](../03-compliance/04-deidentification-consent.md)) |
+| Audit logging and review | HIPAA §164.312(b), §164.308(a)(1)(ii)(D) | FHIR AuditEvent per access, write-once regional storage, weekly review ([security review](./02-security-review.md)) |
+| AI transparency | No ONC duty; hospital contracts; EU AI Act | See below |
 
-Run this system through the [compliance decision guide](../03-compliance/06-compliance-decision-guide.md)
-yourself: segment = digital health; jurisdictions = US + Canada + EU; AI = yes. That triage is
-exactly how this table was derived — it is the "correctness" evidence for the Compliance
-rubric line.
+**Is the chart summary a medical device?** The brief requires an answer. In the US, software for clinicians is outside the device definition only if it meets all four clinical decision support criteria ([FDA SaMD](../06-ai-ml/05-fda-samd.md)):
 
-## 5. Cost model (back-of-envelope)
-
-| Component | Monthly (approx.) |
+| Criterion | Chart summary as scoped in FR-04 |
 | --- | --- |
-| 3× regional managed FHIR stores (US/CA/EU), low volume | $250 |
-| Lakehouse storage + compute (OMOP gold, auto-suspend) | $600 |
-| Self-hosted RAG inference (GPU, right-sized) | $2,000 |
-| API gateway, audit logging, misc | $150 |
-| **Total** | **~$3,000/month** |
+| 1. No analysis of images or signals | Met: text and coded data only |
+| 2. Displays or analyses medical information | Met |
+| 3. Supports or recommends to a clinician | The summary restates; it does not recommend (ADR-06) |
+| 4. Clinician can independently review the basis | Designed for: every statement links to its source resource (NFR-05), and the use is not time-critical |
 
-Comfortably under NFR-06's $15k ceiling at pilot volume; the GPU inference line is the one to
-re-model first if volume grows 10× (see [TCO](../01-foundations/03-tradeoffs-tco.md)).
+The position MedBridge takes is that a cited restatement of the record, with no diagnostic or treatment suggestion, is not a device function. That position is fragile: the first feature request for "suggested next steps" changes criterion 3, and a generative model whose reasoning cannot be inspected makes criterion 4 hard to meet. So the intended-use statement is written down, product changes are checked against it, and regulatory counsel signs the determination. For the German pilot the same question is asked under the EU Medical Device Regulation. If the answer there is "device", the EU AI Act treats the feature as high-risk, with obligations from 2 August 2028 ([EU AI Act](../06-ai-ml/06-eu-ai-act.md)); if not, the Act's transparency and AI-literacy duties may still apply.
+
+**AI transparency after HTI-5.** An earlier version of this exemplar planned to emit the "source attributes" that ONC's HTI-1 rule required of certified health IT. The HTI-5 final rule (effective 28 December 2026) removed those requirements, and MedBridge is not a certified EHR developer in any case. The model card stays, because partner hospitals' AI governance committees ask for one by contract ([MLOps governance](../06-ai-ml/04-mlops-governance.md), [regulated AI artifacts](../06-ai-ml/07-regulated-ai-artifacts.md)).
+
+Run the brief through the [compliance decision guide](../03-compliance/06-compliance-decision-guide.md) yourself (segment: digital health; jurisdictions: US, Canada, EU; AI: yes) and compare your regime list with this table.
+
+## 5. Cost model
+
+The figures are **planning assumptions for a fictional pilot, not vendor prices**. Each line names its driver so you can reprice it with the provider's calculator.
+
+| Component | Driver | Assumption (USD a month) |
+| --- | --- | --- |
+| FHIR and HL7v2 stores, three regions | Stored volume and request count | 300 |
+| MLLP adapter and conversion pipeline | Always-on small cluster per region, messages per day | 600 |
+| Portal and app backends, API gateway, web firewall | Request volume; three regional deployments | 900 |
+| Identity and authorization server | Monthly active users | 200 |
+| Lakehouse storage and compute | Data volume, query hours, auto-suspend | 600 |
+| Summary inference (one GPU node, US only at pilot) | GPU node-hours | 2,000 |
+| Audit logs, monitoring, backups | Log volume and retention | 400 |
+| VPN and data transfer | Hospital connections | 200 |
+| **Cloud total** | | **about 5,200** |
+
+That is under the NFR-07 ceiling. Two warnings belong in the brief to the CFO. First, the GPU line triples when Canada and Germany need in-region inference, because NFR-02 forbids sharing the US node. Second, the cloud bill is the smaller part of the cost. Not in the table: about 1.5 engineers to run three stacks and an on-call rota, each hospital's EHR interface fees, terminology licences, the de-identification expert determination, penetration testing, and the clinical evaluation of the summary. See [trade-offs and TCO](../01-foundations/03-tradeoffs-tco.md).
 
 ## 6. Security review pack (excerpt)
 
-Threat-modeled per the [security review](./02-security-review.md) checklist: ingress (EHR
-MLLP feed) authenticated per-partner; egress to the RWE partner is tokenized only, never raw
-FHIR; the self-hosted model has no outbound network egress rule; audit logs shipped to an
-immutable, region-matched store (not a US-only SIEM, to respect NFR-02).
+Following the [security review](./02-security-review.md) method:
+
+| Hop | Threat | Control |
+| --- | --- | --- |
+| Hospital to MLLP adapter | Spoofed sender | Per-hospital VPN and mutual TLS; sending facility checked against the tunnel |
+| Portal to FHIR store | Token for one patient reads another | Patient context enforced per request; negative tests in the build |
+| Summary service | Prompt injection through text in the record | Retrieved text treated as data; no tools; output limited to cited statements ([AI security](../06-ai-ml/11-ai-security-threat-modeling.md)) |
+| Summary service | PHI leaves the region | No outbound network route from the inference nodes |
+| Logs | PHI reaches a tool in another region | Regional log sinks; redaction at source ([observability](./07-observability-for-clinical-platforms.md)) |
+| RWE share | Re-identification | Tokenization, expert determination, contractual ban on linkage |
+
+Downtime: if the summary service fails, the portal shows the chart without it. If a regional FHIR store is unavailable, clinicians fall back to the hospital EHR, which remains the system of record.
 
 ## 7. Stakeholder brief
 
-- **Clinician:** "The chart summary appears when you open the portal, cites its sources, and
-  you can always click through to the original record — it doesn't replace your judgment."
-- **CISO:** "Patient data never crosses a border it isn't supposed to, the AI model runs
-  inside our own network with no external API calls, and every access is logged for six
-  years."
-- **CFO:** "About $3k/month at pilot scale, scaling roughly linearly with patients; the AI
-  compute is the line to watch if we grow fast."
+- **Clinician:** "The summary appears when you open the chart, shows when it was built, and links every line to the record. It does not tell you what to do."
+- **CISO:** "Each country's data, logs and AI processing stay in that country's region. The model runs inside our network with no outbound route. Every access is logged and reviewed."
+- **CFO:** "About $5,000 a month in cloud cost at pilot scale, against a $15,000 ceiling. AI compute roughly triples when Canada and Germany go live, and people cost more than cloud."
 
 ## Self-scoring against the rubric
 
 | Dimension | Self-assessment |
 | --- | --- |
-| Correctness | Data flows end-to-end from EHR to portal/app to lakehouse to RWE partner; nothing hand-waved |
-| Compliance | All three jurisdictions mapped via the decision guide; residency structurally enforced, not just documented |
-| Trade-offs | Three ADRs each name what was given up, not just what was chosen |
-| Cost | Concrete monthly figure with the volume-sensitive line identified |
-| Communication | Three distinct one-paragraph framings, each answering that stakeholder's actual question |
+| Correctness | Data flows end to end; the summary's freshness is a stated requirement with a design behind it |
+| Compliance | Three jurisdictions mapped; residency covers logs and inference; device question answered with its weak point named |
+| Trade-offs | Six ADRs, each stating what was given up; cloud choice has alternatives |
+| Cost | Every line has a driver; the growth risk and the non-cloud costs are named. Weakness: assumptions, not quotes |
+| Communication | Three framings, each answering that stakeholder's own question |
 
-**The dominant quality attribute here is compliance/interoperability, traded against
-operational simplicity** (three regional stores instead of one, a self-hosted model instead
-of a managed API) — name yours as explicitly as this when you defend your own design.
+**The dominant quality attribute is compliance (residency), traded against operational simplicity**: three regional stacks and a self-hosted model instead of one store and a managed API. Name yours as plainly.
+
+## Lab
+
+Use this exemplar as review practice:
+
+1. Score your own draft with the rubric table, one sentence of evidence per row.
+2. Find the weakest decision in this exemplar and write the reviewer's question you would ask. (Candidates: GPU capacity per region, a twelve-person team running three stacks, the device position.)
+3. Change one requirement, for example "the summary may suggest next steps" or "run cost under $4,000", and list which ADRs and table rows must change.
+
+## Design guidance
+
+1. **Answer every question in the brief**, including the uncomfortable ones: which cloud, and is it a device.
+2. **Give each AI feature a freshness requirement** and design the data path to meet it.
+3. **Extend residency to logs, backups and inference**, not only the primary store.
+4. **Cite regulation only for what it says**; label the rest as policy.
+5. **Price drivers, not line items**, and state what the cloud bill leaves out.
+6. **Name your weakest point before the reviewer does.**
 
 ## Check yourself
 
-1. Where does this exemplar's design most resemble your own, and where does it diverge — and is the divergence a defensible trade-off or a gap?
-2. The exemplar chose a self-hosted RAG model. Under what NFR change would a managed API become the better ADR?
-3. Run this same brief through the [compliance decision guide](../03-compliance/06-compliance-decision-guide.md) yourself, from scratch, before reading section 4 again — did you get the same regime list?
+1. Why does the summary service read the FHIR store instead of the lakehouse, and which NFR forces that?
+2. Which of the four CDS criteria does the device position depend on most, and which product change would break it?
+3. Why did the exemplar drop the HTI-1 "source attributes" control, and why does it keep a model card?
+4. Which cost line grows fastest when the Canadian and German populations go live, and why?
+5. Where does the six-year log retention in NFR-04 come from?
 
 ## Further reading
 
 - [Capstone project](./03-capstone.md) — the brief and rubric this exemplar answers
-- [Reference architectures overview](../09-reference-architectures/00-overview.md) — the same seven-section shape used here
+- [Reference architectures overview](../09-reference-architectures/00-overview.md) — the same seven-section shape
+- [Cloud Healthcare API regions](https://docs.cloud.google.com/healthcare-api/docs/regions) — re-check before copying ADR-02
+- [HTI-5 final rule](https://www.federalregister.gov/documents/2026/10/28/2026-21943/health-data-technology-and-interoperability-onc-deregulatory-actions-to-unleash-prosperity) · 45 CFR [164.312](https://www.ecfr.gov/current/title-45/section-164.312) and [164.316](https://www.ecfr.gov/current/title-45/section-164.316)
+- FDA, [Clinical Decision Support Software guidance](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/clinical-decision-support-software) (January 2026)

@@ -804,3 +804,9 @@ The HL7 security label for "Artificial Intelligence asserted" content, placed in
 ## CARIN Blue Button
 The FHIR implementation guide for sharing payer claims data with members, represented as `ExplanationOfBenefit` resources. CMS recommends it for the Patient Access API but does not require it. Ref: [CARIN Blue Button IG](https://hl7.org/fhir/us/carin-bb/). See [FHIR R4](docs/02-interoperability/01-fhir.md).
 
+
+## break-glass
+Emergency override of normal access restrictions so a clinician can reach a record when care requires it, with the reason captured and the access logged and reviewed afterwards. Ref: [HL7 purpose-of-use codes](https://terminology.hl7.org/CodeSystem-v3-ActReason.html). See [Security review](docs/10-sa-craft/02-security-review.md).
+
+## ATNA
+IHE Audit Trail and Node Authentication — the profile that specifies authenticated connections between systems and a common audit-record format sent to an audit repository. Ref: [IHE ITI Technical Framework](https://profiles.ihe.net/ITI/TF/Volume1/ch-9.html). See [Security review](docs/10-sa-craft/02-security-review.md).

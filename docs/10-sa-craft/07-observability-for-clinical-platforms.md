@@ -1,136 +1,176 @@
 # Observability for clinical platforms
 
-> _Last reviewed: 2026-08-03 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
-- Design a PHI-safe telemetry pipeline covering traces, metrics, logs, and the audit trail.
-- Set SLOs and error budgets calibrated to which paths are life-safety-adjacent versus administrative.
-- Treat the audit log as a first-class observability signal you can alert on, not just a forensic record.
+- Design a PHI-safe telemetry pipeline for traces, metrics and logs, and a separate path for the audit trail.
+- Set service level objectives (SLOs) by clinical stakes, compute an error budget and choose a burn-rate alert.
+- Monitor HL7v2 interfaces and data freshness, which generic web monitoring misses.
+- Use FHIR AuditEvent records as a live signal for inappropriate access, including break-glass.
 
-## The gap between a logging line and an operable platform
+## From a logging line to an operable platform
 
-[Security review](./02-security-review.md)'s checklist names "logging hygiene — no PHI in
-application logs" and "incident response" as line items; [regulated AI artifacts](../06-ai-ml/07-regulated-ai-artifacts.md)
-and the [GenAI app stack](../06-ai-ml/10-genai-app-stack.md) chapter's observability section cover
-tracing for one system type. This chapter is the general architecture underneath all of that: how
-an HLS platform is actually instrumented so it's debuggable, alertable, and auditable — for any
-service, not just an AI feature.
+The [security review](./02-security-review.md) asks for logging hygiene, audit and incident response. The [GenAI app stack](../06-ai-ml/10-genai-app-stack.md) covers tracing for one kind of system. This chapter is the general design underneath both: how a platform that carries PHI is instrumented so that it can be debugged, alerted on and audited.
 
 ```mermaid
 flowchart TB
-  subgraph Pillars["Four pillars"]
-    Traces["Traces<br/>(request path)"]
-    Metrics["Metrics<br/>(rates, latency, errors)"]
-    Logs["Logs<br/>(structured events)"]
-    Audit["Audit trail<br/>(who/what/when/why — non-negotiable)"]
-  end
-  Pillars --> Collector["PHI-safe collector<br/>(redaction, allow-listing)"]
-  Collector --> Backend["Observability backend"]
-  Backend --> SLO["SLOs + error budget"]
-  Backend --> Alert["Anomalous-access alerting"]
+  Svc["Services and<br/>interface engine"] -->|"traces, metrics, logs"| Col["Collector<br/>allow-list and redaction"]
+  Col --> Obs["Observability backend<br/>sampled, short retention"]
+  Obs --> SLO["SLOs and paging"]
+  Svc -->|"audit events<br/>never sampled"| Aud["Audit repository<br/>write-once, long retention"]
+  Aud --> Rev["Access review and<br/>anomaly alerts"]
 ```
 
-## Four pillars, not three
+## Four signals, two pipelines
 
-Standard observability practice names three pillars — traces, metrics, logs. HLS needs a fourth,
-and it isn't optional the way the others can be tuned down under cost pressure:
+Standard practice names three signals. A clinical platform has a fourth, and it travels separately.
 
-- **Traces** — the path a single request took across services (a FHIR gateway → converter → NLP
-  service → lakehouse write), so a slow or failed request is debuggable end to end.
-- **Metrics** — aggregate rates: request volume, latency percentiles, error rates — what you alert
-  and page on.
-- **Logs** — structured, discrete events for the detail traces and metrics can't carry.
-- **Audit trail** — who accessed which PHI, when, and for what purpose. [HIPAA](../03-compliance/00-hipaa.md),
-  [HITRUST](../03-compliance/01-hitrust.md), and [GxP](../03-compliance/02-gxp-part11.md) all
-  require it, and unlike the other three pillars, **you cannot sample or discard it** under volume
-  or cost pressure — a sampled trace is a reasonable trade-off; a sampled audit trail is a
-  compliance gap.
+- **Traces** show the path of one request across services, so a slow FHIR read can be followed end to end.
+- **Metrics** are aggregates: rate, errors, latency percentiles, queue depth. You alert on these.
+- **Logs** are structured events carrying the detail the other two cannot.
+- **The audit trail** records who did what to whose data and why. HIPAA requires mechanisms to record and examine activity (45 CFR 164.312(b)) and regular review of those records (164.308(a)(1)(ii)(D)); [GxP](../03-compliance/02-gxp-part11.md) systems need audit trails under 21 CFR 11.10(e).
+
+Sampling a trace is a reasonable cost decision. Sampling the audit trail is a gap. So the audit path gets its own delivery guarantee, its own store, its own retention (set by policy; HIPAA names no period for logs) and its own, much smaller, set of readers. The format is covered in the security review chapter: **FHIR AuditEvent**, with **IHE ATNA** and the **Basic Audit Log Patterns** guide as the profiles to follow.
 
 ## OpenTelemetry as the instrumentation standard
 
-**OpenTelemetry** is the vendor-neutral SDK/API for traces, metrics, and logs — instrument once,
-export to any backend. That portability matters for the same reason it matters everywhere else in
-this book: you can change observability vendors without re-instrumenting every service, the
-telemetry equivalent of the [cloud portability](../04-cloud-platforms/08-portability-lock-in.md)
-principle. **W3C Trace Context** propagation is what makes a single patient-facing request traceable
-across service boundaries — every hop passes the same trace ID forward, so a slow FHIR read that
-touches four services shows up as one connected trace, not four disconnected log lines someone has
-to correlate by hand.
+**OpenTelemetry** is the vendor-neutral API, SDK and collector for traces, metrics and logs. Instrument once and export to any backend, which is the telemetry form of the [portability](../04-cloud-platforms/08-portability-lock-in.md) argument. **W3C Trace Context** carries a trace identifier across service boundaries in the `traceparent` header, so a request that touches four services appears as one trace.
 
-## PHI-safe telemetry: the central HLS constraint
+One healthcare-specific gap: an HL7v2 message over MLLP has no header to carry trace context. Bridge it by recording the message control ID (MSH-10) as a span attribute where the message enters, and by logging the same ID in the interface engine. The control ID is not PHI, and it lets you join the engine's log to the trace.
 
-Telemetry is exactly the kind of channel where PHI leaks by accident, not by design — a trace span
-attribute that includes a patient name pulled from a URL, a debug log line that dumps a full FHIR
-resource body. Design rules, not guidelines:
+## PHI-safe telemetry
 
-- **Never put PHI in span attributes or log messages by default.** Log the resource *type* and
-  *reference* (`Patient/123`), never the resource body — the same "reference, not payload"
-  discipline already established for [event payloads](../08-integration/01-event-driven.md).
-- **Use structured logging with an explicit allow-list of safe fields**, not a deny-list of fields
-  to scrub. An allow-list fails closed (an unknown field is dropped); a deny-list fails open (an
-  unknown field ships by default) — and a new field always arrives before anyone remembers to
-  update the deny-list.
-- **Redact at the collector as a backstop, not as the only control.** Application-level discipline
-  will eventually miss a case; a collector-level redaction rule (scanning for identifier patterns
-  before export) catches what call-site discipline doesn't.
-- **Treat the observability backend itself as PHI-adjacent.** If any identifier leaks through, the
-  backend needs the same [HIPAA-eligible, BAA-covered](../03-compliance/00-hipaa.md) posture as any
-  other system touching PHI — "it's just logs" is not an exemption.
+Telemetry leaks PHI by accident: a URL with a name in the query string, a debug line that dumps a resource body, a patient identifier used as a metric label.
 
-## SLOs calibrated to clinical stakes, not applied uniformly
+- **Log references, not payloads.** Record the resource type and interaction, not the body.
+- **Never use a patient or user identifier as a metric label.** It leaks, and it creates one time series per patient, which makes the metrics backend slow and expensive.
+- **Allow-list, do not deny-list.** An allow-list drops an unknown field. A deny-list ships it until someone notices.
+- **Redact again at the collector.** Application discipline will miss a case.
+- **Treat the backend as holding PHI anyway.** Sign a BAA with the vendor, keep it in the right region, and restrict who can query it ([HIPAA](../03-compliance/00-hipaa.md)).
 
-Borrow SRE's SLI/SLO/error-budget vocabulary, but don't apply one bar everywhere:
+### Worked example: a fail-closed collector
 
-- **Life-safety-adjacent paths** — a FHIR read backing a real-time clinical alert (see
-  [real-time streaming clinical analytics](../08-integration/04-realtime-streaming-analytics.md)) —
-  need aggressive latency/availability SLOs and paging on breach.
-- **Administrative paths** — a nightly Bulk Data export, a reporting query — tolerate a much
-  looser SLO; paging on every blip here trains the on-call rotation to ignore pages, which is the
-  **ops-team version of alert fatigue**, the identical failure mode
-  [EHR usability & documentation burden](../08-integration/07-ehr-usability-documentation-burden.md)
-  and the [Joint Commission case study](./05-failure-mode-case-studies.md) describe for clinicians.
-- **Error budgets** are the practical governance device: when a service's budget is exhausted,
-  feature work pauses for reliability work. This is a cross-team agreement, not just a dashboard
-  number — write it down before the first budget burn, not during one.
+The OpenTelemetry Collector's redaction processor (in the contrib distribution) removes every attribute that is not on an allowed list and masks values that match blocked patterns:
 
-## The audit log as a first-class observability signal
+```yaml
+processors:
+  redaction:
+    allow_all_keys: false          # fail closed
+    allowed_keys:
+      - service.name
+      - http.request.method
+      - http.route                 # the template "/Patient/{id}", not the path
+      - http.response.status_code
+      - fhir.resource_type         # custom attribute
+      - fhir.interaction           # custom attribute
+      - hl7.message_type           # custom, for example "ADT^A01"
+      - hl7.control_id             # MSH-10
+    blocked_values:
+      - "[0-9]{3}-[0-9]{2}-[0-9]{4}"   # US social security number shape
+    summary: info                  # count redactions, do not list the keys
 
-HIPAA/HITRUST/GxP audit-trail requirements are usually framed as a compliance artifact you produce
-and file away. Treat it instead as a **live observability signal**: "who accessed which PHI, when,
-for what purpose" is exactly the shape of data that supports anomaly detection — a user account
-suddenly reading records for patients outside their care panel, a service account's access pattern
-changing after a deploy. Wire audit events into the same alerting path as your other signals rather
-than treating the audit trail as something you only consult forensically, after an incident is
-already confirmed. This is the same "assess once, report many" idea from
-[HITRUST](../03-compliance/01-hitrust.md) — one signal, serving both compliance evidence and
-security operations.
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [redaction, batch]
+      exporters: [otlp]
+```
+
+Three cautions. As of December 2026 the processor is beta for traces and alpha for logs and metrics, so pin a version and test each upgrade. It covers attributes by default; log bodies and span names are processed only where you enable that, and free-text bodies are best not exported at all. And `http.route` is safe only if your framework reports the route template; the raw path contains the patient's ID. Before production, send representative telemetry through the pipeline with `summary: debug` and a debug exporter, and read the output.
+
+## SLOs calibrated to clinical stakes
+
+Use the SLI, SLO and error-budget vocabulary of site reliability engineering, but set a different bar per path.
+
+| Path | Example | SLO style |
+| --- | --- | --- |
+| Clinical, real time | FHIR read behind a deterioration alert ([streaming analytics](../08-integration/04-realtime-streaming-analytics.md)) | Tight availability and latency; page on fast burn |
+| Clinical, interactive | Portal chart load | Latency percentile; page in working hours, ticket otherwise |
+| Data movement | HL7v2 feed, FHIR ingestion | Freshness: age of the newest processed event |
+| Administrative | Nightly bulk export, reports | Completion by a deadline; ticket, never page |
+
+**Error budget arithmetic.** An availability SLO of 99.9% over 30 days allows 0.1% failure. For a time-based SLO that is 43.2 minutes (43,200 minutes × 0.001). For a request-based SLO on 2 million reads a month it is 2,000 failed reads.
+
+**Burn rate** is how fast the budget is being spent relative to plan; a burn rate of 1 uses exactly the budget over the window. Spending 2% of a 30-day budget in one hour is a burn rate of 14.4 (0.02 × 720 hours), which Google's SRE workbook uses as a page-now threshold when paired with a short confirmation window. Slow burns become tickets. Paging on every blip of a nightly export trains the on-call engineer to ignore pages, which is the operations version of the alarm fatigue in case 2 of the [failure-mode case studies](./05-failure-mode-case-studies.md).
+
+**Freshness is the SLI most clinical platforms lack.** A service can answer every request in 50 ms and still show yesterday's medication list because a feed stopped. Measure the gap between the event time in the source message and the time the data became readable, and alert on it.
+
+## Monitoring the interfaces
+
+The [HL7v2](../02-interoperability/00-hl7v2.md) feeds and the interface engine fail in ways an HTTP dashboard does not show. Watch, per channel:
+
+| Signal | Why | Alert when |
+| --- | --- | --- |
+| Queue depth and age of the oldest message | A stuck message blocks everything behind it on an ordered channel | Oldest message older than the freshness SLO |
+| Acknowledgement codes (MSA-1: AA, AE, AR) | Errors and rejects mean the receiver is not accepting messages | AE or AR rate above baseline |
+| Message rate against the expected pattern | A silent feed raises no errors | No ADT messages for N minutes during hours when admissions always occur |
+| Connection state and reconnects | VPN or certificate problems | Repeated reconnects; certificate close to expiry |
+| Dead-letter or error-queue count | Each entry is a clinical fact not delivered | Any growth; someone must own the queue |
+
+Silence detection is the one to build first. When an upstream system is cut off or crashes, as in cases 6 and 7 of the failure-mode case studies, what a downstream system sees is a feed that stops.
+
+Add a **synthetic transaction**: a scheduled request against a designated test patient that exercises sign-in, a FHIR read and, where possible, a message through the interface. It tells you the path is broken before a clinician does. Decide who tells clinical units when it fails; that is part of the downtime procedure in [health system operations](../00-orientation/04-health-system-operations.md).
+
+## The audit trail as a live signal
+
+An audit trail that is only read after an incident is a missed control. The same events support detection:
+
+| Rule | What it catches |
+| --- | --- |
+| Every break-glass event (purpose of use `BTG`) opens a review task | Emergency access used as a shortcut |
+| A user reads many more patients than their peers in the same role | Snooping or a compromised account |
+| Access to records flagged as staff, relatives or public figures | The classic privacy complaint |
+| A service account's pattern changes after a deployment | A new code path reading more than intended |
+| Bulk export outside the scheduled window | Data exfiltration |
+
+Send these to the privacy and security teams, not to the engineering on-call rota, and record the outcome of each review: the review record is itself evidence for [HITRUST](../03-compliance/01-hitrust.md) and for the HIPAA activity-review requirement. Audit records link a person to a patient, so they are PHI. Limit who can query them, and audit that access too.
+
+## What goes wrong
+
+- **The telemetry pipeline is the outage.** If collectors or the backend are down, you are blind. Monitor the monitor from outside it.
+- **Cardinality explosion.** One unbounded label multiplies cost and slows every query.
+- **Residency broken by logs.** A US-hosted backend receiving EU telemetry is a cross-border transfer ([GDPR and residency](../03-compliance/03-gdpr-residency.md)).
+- **Audit events lost under load.** Buffer and retry; if the audit write fails, decide deliberately whether the clinical request should fail too. Most clinical systems let care proceed and raise an alarm.
+- **Clock skew.** Audit and trace timelines are useless if hosts disagree about time. Synchronize clocks and record in UTC.
+- **Dashboards without owners.** Every alert needs a named responder and a runbook.
+
+## Lab
+
+A self-contained exercise; a laptop is enough.
+
+1. Run the OpenTelemetry Collector contrib image with the configuration above and a debug exporter.
+2. Send it a span carrying one allowed attribute, one unknown attribute (`patient.name`) and one allowed attribute whose value looks like a social security number. Confirm the unknown key is dropped and the value is masked.
+3. For a service with 5 million requests a month and a 99.95% SLO, compute the error budget in requests and the number of failures in one hour that equals a burn rate of 14.4.
+4. Write three interface alerts and two audit rules for a system you know, each with an owner.
 
 ## Design guidance
 
-1. **Instrument with OpenTelemetry from day one** — retrofitting tracing into services that grew up
-   without it is far more expensive than building it in.
-2. **Allow-list telemetry fields; never deny-list.** Fail closed on unknown data.
-3. **Calibrate SLOs per path, not platform-wide** — a uniform bar either pages too often on
-   low-stakes paths or too rarely on life-safety-adjacent ones.
-4. **Never sample the audit trail.** Traces and metrics can be sampled under volume; the audit log
-   cannot.
-5. **Feed audit events into live alerting**, not only into a compliance archive — anomalous access
-   is a security signal available in real time, not just after the fact.
+1. **Instrument with OpenTelemetry from the start**, and carry the HL7v2 control ID across the MLLP gap.
+2. **Allow-list telemetry fields and redact again at the collector.**
+3. **Give the audit trail its own pipeline**: never sampled, write-once, separately retained, narrowly readable.
+4. **Set SLOs per path and add a freshness SLI** for every feed.
+5. **Alert on silence**, not only on errors.
+6. **Route audit alerts to privacy and security**, and keep the review records.
+7. **Keep telemetry in the same region and under the same BAA as the data.**
 
 ## Check yourself
 
-1. Why does HLS observability need a fourth pillar beyond traces/metrics/logs, and why can't that
-   fourth pillar be sampled the way the others can under cost pressure?
-2. Why does an allow-list of safe telemetry fields fail more safely than a deny-list of PHI fields
-   to scrub?
-3. A platform pages on-call for every latency blip on a nightly batch export. What failure mode
-   does this risk, and what's the fix?
+1. Why does the audit trail travel in a separate pipeline from traces, metrics and logs?
+2. Why does an allow-list fail more safely than a deny-list, and which setting in the example makes the collector fail closed?
+3. How many minutes of downtime does a 99.9% SLO allow in 30 days, and what does a burn rate of 14.4 mean?
+4. Which interface signal detects a feed that has stopped without errors?
+5. Give two audit rules and say who should receive the alerts.
+6. Why should a patient identifier never be a metric label?
 
 ## Further reading
 
-- [OpenTelemetry](https://opentelemetry.io/) · [W3C Trace Context](https://www.w3.org/TR/trace-context/)
-- [Google SRE Book — Service Level Objectives](https://sre.google/sre-book/service-level-objectives/)
+- [OpenTelemetry](https://opentelemetry.io/) · [handling sensitive data](https://opentelemetry.io/docs/security/handling-sensitive-data/) · [redaction processor](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/redactionprocessor)
+- [W3C Trace Context](https://www.w3.org/TR/trace-context/)
+- Google SRE: [Service level objectives](https://sre.google/sre-book/service-level-objectives/) · [Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/)
+- [FHIR R4 AuditEvent](https://hl7.org/fhir/R4/auditevent.html) · [IHE ATNA](https://profiles.ihe.net/ITI/TF/Volume1/ch-9.html) · [IHE Basic Audit Log Patterns](https://profiles.ihe.net/ITI/BALP/)
+- 45 CFR [164.308](https://www.ecfr.gov/current/title-45/section-164.308) and [164.312](https://www.ecfr.gov/current/title-45/section-164.312) · 21 CFR [11.10](https://www.ecfr.gov/current/title-21/section-11.10)
 - [Security review](./02-security-review.md) · [HITRUST evidence pack lab](../03-compliance/08-hitrust-evidence-lab.md)

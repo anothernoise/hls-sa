@@ -1,6 +1,6 @@
 # Building knowledge graphs & ontologies for HLS
 
-> _Last reviewed: 2026-08-05 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -8,7 +8,8 @@ After this chapter you will be able to:
 
 - Distinguish a terminology, an ontology, a knowledge graph, and a data model — and know which one a problem actually needs.
 - Choose between an RDF/OWL stack and a property graph for a given HLS workload.
-- Follow a build sequence that starts from the questions the graph must answer, not from the technology.
+- Reuse open ontologies and the Biolink Model, and check the licence of each source before sharing a graph.
+- Turn a competency question into a query and a validation shape, and follow a build sequence that starts from the questions.
 
 ## Four things people conflate
 
@@ -39,20 +40,17 @@ flowchart TB
 
 **Build one when:**
 
-- Questions are **multi-hop** across heterogeneous sources: *"which approved drugs act on targets in
-  pathways implicated in the disease associated with this patient's variant?"* — a query that is a
-  five-way join in SQL and a short traversal in a graph.
-- You need **inference over a hierarchy** — every descendant of "chronic kidney disease," every
-  phenotype subsumed by a parent term — and want the semantics defined once, not re-coded per query.
+- Questions are **multi-hop** across sources: *"which approved drugs act on targets in pathways
+  implicated in the disease associated with this patient's variant?"* That is a five-way join in
+  SQL and a short traversal in a graph.
+- You need **inference over a hierarchy** and want the semantics defined once, not per query.
 - You are integrating **external knowledge** (public ontologies, curated databases) with internal
-  data, where shared identifiers do the joining.
-- You need **explainable provenance** — *why* does the system believe this link — for science or
-  audit.
+  data, joined on shared identifiers.
+- You need **explainable provenance**: why does the system believe this link?
 
 **Don't build one when** the questions are single-source reporting or cohort counts. OMOP already
-gives you a closed, relational is-a hierarchy: `concept_ancestor` is a precomputed transitive
-closure, and for most observational-research hierarchy queries that is enough. A graph that
-re-implements a hierarchy OMOP already serves is cost without capability.
+gives you a relational is-a hierarchy: `concept_ancestor` is a precomputed transitive closure.
+A graph that re-implements it is cost without capability.
 
 ## RDF/OWL versus property graph
 
@@ -72,28 +70,55 @@ domain for traversal and analytics, a property graph is usually faster to build.
 coexist — and SQL itself now has a graph-query part (SQL/PGQ, ISO/IEC 9075-16:2023), so graph
 queries over relational data are an increasingly standard option rather than a separate database.
 
+**Version note (December 2026).** Build on the published Recommendations: RDF 1.1, SPARQL 1.1,
+OWL 2 and SHACL (2017). RDF 1.2 is a W3C Candidate Recommendation Draft and SHACL 1.2 is a Working
+Draft, so treat their new features as not yet stable.
+
 **FHIR and RDF.** FHIR defines a Turtle (RDF) serialization (`application/fhir+turtle`), so FHIR
 resources can enter an RDF graph without bespoke mapping. FHIR's RDF spec validates with **ShEx**
 rather than SHACL — a detail worth knowing before you plan your validation tooling.
 
 ## The ontologies you should reuse instead of inventing
 
-The single most valuable rule in ontology work: **reuse before you build.** Biomedicine already has
-a large, curated ecosystem, much of it under the **OBO Foundry** — a community that publishes
-ontologies to shared principles (open licensing, common formats, stable identifiers):
+The most valuable rule in ontology work is **reuse before you build**. Check the licence of each
+source before you design around it, because the licence decides who may receive the graph.
 
-- **SNOMED CT** — clinical findings and procedures; its concept definitions are expressed in a
-  description-logic formalism, which is what makes subsumption queries meaningful.
-- **Human Phenotype Ontology (HPO)** — phenotypic abnormalities; the phenotype vocabulary behind
-  GA4GH [Phenopackets](../07-genomics/04-genomics-data-standards.md).
-- **Gene Ontology (GO)** — gene and gene-product function.
-- **MONDO / ChEBI / Uberon** — diseases, chemical entities, and anatomy, respectively.
-- **UMLS Metathesaurus** — a crosswalk that maps many vocabularies onto shared concepts, the
-  practical glue when your sources use different code systems (see
-  [terminologies](../02-interoperability/03-terminologies.md)).
+**Open ontologies in the OBO Foundry.** The OBO Foundry is a community registry whose principles
+include open use, a common format and a shared identifier space.
 
-An ontology you invent that overlaps these is an ontology no outside collaborator or tool can
-interoperate with. Extend theirs with your local classes; don't fork the whole thing.
+| Ontology | Covers | Licence in the OBO registry |
+| --- | --- | --- |
+| **Human Phenotype Ontology (HPO)** | Phenotypic abnormalities; used by GA4GH [Phenopackets](../07-genomics/04-genomics-data-standards.md) | HPO's own licence terms |
+| **Gene Ontology (GO)** | Gene and gene-product function | CC BY 4.0 |
+| **Mondo** | Diseases, harmonized across sources | CC BY 4.0 |
+| **ChEBI** | Chemical entities | CC BY 4.0 |
+| **Uberon** | Anatomy across species | CC BY 3.0 |
+
+**Licence-restricted clinical resources. These are not OBO Foundry ontologies.**
+
+- **SNOMED CT** covers clinical findings and procedures, and its description-logic definitions are
+  what make subsumption meaningful. It is owned by SNOMED International and used under its
+  Affiliate licence. Use is free in member territories, including the United States, and fees may
+  apply elsewhere.
+- **UMLS Metathesaurus** maps many vocabularies onto shared concepts and is the practical glue
+  when sources use different code systems (see
+  [terminologies](../02-interoperability/03-terminologies.md)). The licence is free of charge but
+  is issued to individuals, and some source vocabularies inside it carry their own restrictions.
+
+The consequence: a reference graph built only from open OBO ontologies can be published. Once it
+contains SNOMED CT or UMLS content, redistribution is governed by those licences, so keep that
+content in a separable layer.
+
+**A shared schema: the Biolink Model.** Reusing ontologies gives you classes; you still need a
+schema for the graph itself. The **Biolink Model** is an open, high-level data model that
+standardizes entity types (gene, disease, chemical, phenotype) and the associations between them
+in biological knowledge graphs, including how the source of each edge is recorded. The **Monarch
+Initiative** publishes an open knowledge graph of genes, phenotypes and diseases across species
+built on these ontologies. Start a reference graph from Biolink categories and predicates and
+exchange it in KGX, the node-and-edge format that Biolink defines. Do not invent edge types.
+
+An ontology you invent that overlaps these is one no outside tool can interoperate with. Extend
+theirs with local classes; do not fork.
 
 ## A build sequence
 
@@ -108,30 +133,69 @@ flowchart LR
   S -.->|"new questions"| Q
 ```
 
-1. **Write the competency questions first.** A dozen concrete questions the graph must answer
-   ("which trials enrolled patients with HPO term X and variant Y?"). They define scope, expose
-   which ontologies you need, and become your acceptance tests. A graph built without them tends to
-   model everything and answer nothing.
-2. **Reuse and extend ontologies.** Pick existing ones per the list above; add only the local
-   classes that are genuinely yours, under stable, owned IRIs.
-3. **Map sources to the graph.** For relational sources, declarative mapping (R2RML/RML) beats
-   hand-written ETL because the mapping itself is reviewable. For FHIR, use the RDF serialization
-   or flatten via [SQL-on-FHIR](../02-interoperability/07-sql-on-fhir.md) first. Land raw sources
-   in the [lakehouse bronze layer](./08-building-health-lakehouse.md) and build the graph from
-   silver, so the graph stays reproducible.
+1. **Write the competency questions first.** A dozen concrete questions the graph must answer.
+   They define scope, show which ontologies you need, and become the acceptance tests.
+2. **Reuse and extend ontologies.** Add only the classes that are yours, under stable, owned IRIs.
+3. **Map sources to the graph.** For relational sources, a declarative mapping (R2RML or RML) is
+   reviewable in a way hand-written ETL is not. For FHIR, use the RDF serialization or flatten
+   with [SQL-on-FHIR](../02-interoperability/07-sql-on-fhir.md) first. Build from the
+   [lakehouse](./08-building-health-lakehouse.md) silver layer so the graph is reproducible.
 4. **Resolve entities and normalize concepts.** The same drug arrives as an RxNorm code, a brand
-   name, and a free-text mention; the same patient as three MRNs. Concept normalization goes
-   through a terminology service; person matching reuses the
+   name and a free-text mention; the same patient as three record numbers. Normalize concepts
+   through a terminology service and match people with the
    [identity-matching](../02-interoperability/13-patient-provider-identity.md) discipline.
-   Unresolved identity is the main reason graphs turn into disconnected hairballs.
-5. **Load and validate against shapes.** SHACL (or ShEx, for FHIR-shaped data) states what a valid
-   node looks like and rejects violations at load time — the graph equivalent of a
-   [data contract](./03-governance-contracts.md).
-6. **Decide where reasoning happens.** *Materialize* inferred triples at load time (fast queries,
-   storage cost, re-run on ontology change) or reason at *query time* (always current, slower).
-   Reasoning over a large clinical ontology is expensive; budget for it explicitly.
-7. **Serve it.** A query endpoint (SPARQL or a graph API), commonly combined with vector search so
-   a question can match fuzzy text *and* traverse structure.
+5. **Load and validate against shapes.** SHACL (or ShEx for FHIR-shaped data) rejects invalid
+   nodes at load time. It is the graph's [data contract](./03-governance-contracts.md).
+6. **Decide where reasoning happens.** Materialize inferred triples at load time (fast queries,
+   more storage, re-run when the ontology changes) or reason at query time (current, slower).
+7. **Serve it** through a query endpoint, often combined with vector search.
+
+## Worked example: from competency question to query and shape
+
+Competency question: *which trials enrolled a participant with myocardial infarction or any more
+specific form of it?* In an RDF graph that reuses HPO (`HP:0001658`, Myocardial infarction):
+
+```sparql
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX obo:  <http://purl.obolibrary.org/obo/>
+PREFIX ex:   <https://example.org/kg/>
+
+SELECT DISTINCT ?trial WHERE {
+  ?phenotype rdfs:subClassOf* obo:HP_0001658 .
+  ?participant ex:hasPhenotype ?phenotype ;
+               ex:enrolledIn   ?trial .
+}
+```
+
+The property path `rdfs:subClassOf*` walks the asserted is-a links. Subsumption that follows only
+from logical definitions needs a reasoner, or a release that has been classified in advance.
+
+The shape that guards the load (SHACL, in Turtle):
+
+```turtle
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix ex: <https://example.org/kg/> .
+
+ex:ParticipantShape a sh:NodeShape ;
+  sh:targetClass ex:Participant ;
+  sh:property [ sh:path ex:enrolledIn ; sh:class ex:Trial ; sh:minCount 1 ] ;
+  sh:property [ sh:path ex:hasPhenotype ; sh:nodeKind sh:IRI ;
+                sh:pattern "^http://purl.obolibrary.org/obo/HP_[0-9]{7}$" ] .
+```
+
+A participant with no trial, or with a phenotype that is free text and not an HPO IRI, fails
+validation at load time. Now the test for whether you need a graph at all. If the question were
+only "which patients have myocardial infarction or a descendant", OMOP answers it with one join:
+
+```sql
+SELECT DISTINCT co.person_id
+FROM condition_occurrence co
+JOIN concept_ancestor ca ON ca.descendant_concept_id = co.condition_concept_id
+WHERE ca.ancestor_concept_id = 4329847;   -- Myocardial infarction
+```
+
+The graph earns its place when the question continues across sources: the genes associated with
+that phenotype, the drugs that act on them, the trials that test those drugs.
 
 ## Where to run it
 
@@ -143,53 +207,61 @@ flowchart LR
 | **Azure Cosmos DB for Apache Gremlin** | Property graph (Gremlin) | Azure-native option |
 | **Triple stores** (GraphDB, Stardog, Virtuoso, Apache Jena) | RDF / OWL / SPARQL, reasoning | Choose when OWL reasoning and ontology tooling are central |
 
-Vendor capabilities move quickly — confirm current feature support before committing. The
-portability guidance from [cloud portability](../04-cloud-platforms/08-portability-lock-in.md)
-applies: **keep your ontology and mappings in open standards (OWL, RDF, SHACL, R2RML) even if the
-store is proprietary**, because the store is replaceable and the semantics are the asset.
+Confirm current feature support before committing. **Keep the ontology and mappings in open
+standards (OWL, RDF, SHACL, R2RML) even if the store is proprietary**: the store is replaceable
+and the semantics are the asset (see [portability](../04-cloud-platforms/08-portability-lock-in.md)).
 
 ## Patient data and the knowledge graph: separate them
 
 A *reference* knowledge graph (genes, drugs, diseases, public evidence) holds no PHI and can be
-shared widely. A *patient* graph (individuals and their facts) is PHI and inherits everything from
-[HIPAA](../03-compliance/00-hipaa.md) and [consent](../03-compliance/09-consent-management-architecture.md).
-**Keep them as separate graphs and join at query time.** Mixing patient facts into a shared
-reference graph makes the whole thing PHI, makes fine-grained access control hard (per-triple
-authorization is notoriously difficult), and makes the reference knowledge impossible to share.
-Capture provenance (which source, version, and curator asserted each fact) using named graphs or
-edge properties — the same discipline as [data lineage & provenance](./07-data-lineage-provenance.md).
+shared as far as the licences of its sources allow. A *patient* graph is PHI and inherits
+everything from [HIPAA](../03-compliance/00-hipaa.md) and
+[consent](../03-compliance/09-consent-management-architecture.md). **Keep them as separate graphs
+and join at query time.** Mixing them makes the whole graph PHI, and per-triple authorization is
+hard to get right. Record which source, version and curator asserted each fact, using named graphs
+or edge properties (see [data lineage and provenance](./07-data-lineage-provenance.md)).
 
 ## Knowledge graphs and LLMs
 
-The two are complementary, which is the main reason interest in graphs resurged:
-
-- **Graph-grounded retrieval (GraphRAG-style).** Instead of retrieving only by text similarity,
-  retrieve from the graph — a multi-hop traversal returns structured, attributable facts. This
-  helps with questions plain [RAG](../06-ai-ml/02-rag-clinical.md) handles poorly (*relationships*
-  across documents) and makes answers traceable to edges and sources. It improves grounding; it
-  does not eliminate confabulation, so the
+- **Graph-grounded retrieval.** A multi-hop traversal returns structured, attributable facts,
+  which helps with relationship questions that plain [RAG](../06-ai-ml/02-rag-clinical.md) handles
+  poorly. It improves grounding and does not remove confabulation, so the
   [GenAI application stack](../06-ai-ml/10-genai-app-stack.md) controls still apply.
-- **LLM-assisted construction.** Models can propose entities and relations from clinical text or
-  literature, but extraction errors become false *facts* in a graph that later reasoning treats as
-  true. Keep a human curation step and record extraction confidence and provenance.
-- **Ontologies as guardrails.** A formal ontology constrains what an agent may assert or call,
-  which is useful input to the tool-scoping discussed in [agentic AI](../06-ai-ml/03-agentic-ai.md).
+- **LLM-assisted construction.** Models can propose entities and relations from text, but an
+  extraction error becomes a false fact that later reasoning treats as true. Keep human curation
+  and record extraction confidence and provenance.
+- **Ontologies as guardrails.** A formal ontology constrains what an agent may assert or call
+  (see [agentic AI](../06-ai-ml/03-agentic-ai.md)).
 
 ## Common failure modes
 
-- **No competency questions** — an unbounded modeling exercise with no definition of done.
-- **Reinventing ontologies** that already exist, then being unable to interoperate.
-- **Unstable identifiers** — IRIs that change between loads break every downstream link.
-- **The hairball** — no entity resolution, so the same real-world thing is many disconnected nodes.
-- **Unowned curation** — a graph is a living asset; without a named owner it decays faster than a
-  table does, because errors propagate along edges.
-- **Using a graph where a join would do** — reasoning machinery adopted for a problem
-  `concept_ancestor` already solves.
+- **No competency questions**: modeling with no definition of done.
+- **Reinvented ontologies** that nothing else can interoperate with.
+- **Unstable identifiers**: IRIs that change between loads break every downstream link.
+- **The hairball**: no entity resolution, so one real thing is many disconnected nodes.
+- **Unowned curation**: errors propagate along edges, so a graph decays faster than a table.
+- **Licence discovered late**: restricted content is mixed into a graph that was meant to be shared.
+
+## Lab
+
+No lab repository is attached to this chapter. Use this self-contained exercise.
+
+1. Write five competency questions for a rare-disease use case. Mark which need more than one
+   source, and which OMOP's `concept_ancestor` already answers.
+2. Download the HPO release from `http://purl.obolibrary.org/obo/hp.owl` and load it with an RDF
+   library such as RDFLib or Apache Jena. Read the licence terms first.
+3. Add ten synthetic participants with `ex:hasPhenotype` and `ex:enrolledIn` triples, two of them
+   deliberately invalid. Run the SPARQL query above and check the result by hand.
+4. Validate the data against the shape with a SHACL engine and confirm that both invalid
+   participants are reported.
+5. List every source you would add to answer your multi-source questions, with its licence, and
+   say whether the resulting reference graph could be shared with an external partner.
 
 ## Design guidance
 
 1. **Start from competency questions**, and keep them as the regression suite.
-2. **Reuse OBO Foundry and SNOMED/UMLS-aligned ontologies**; extend, don't fork.
+2. **Reuse open OBO Foundry ontologies and the Biolink Model**; extend, don't fork. Keep
+   licence-restricted content (SNOMED CT, UMLS) in a separable layer.
 3. **Separate the reference graph from the patient graph** and join at query time.
 4. **Validate with shapes at load time** — the graph's data contract.
 5. **Store semantics in open standards**, so the graph engine remains replaceable.
@@ -203,11 +275,17 @@ The two are complementary, which is the main reason interest in graphs resurged:
    justify a knowledge graph in an OMOP environment? What already answers it?
 3. Why keep a reference knowledge graph and a patient graph separate rather than loading patient
    facts into one shared graph?
+4. Which of HPO, GO, Mondo, SNOMED CT and UMLS are OBO Foundry ontologies, and how do the licences of
+   the others limit sharing of a reference graph?
+5. What do the Biolink Model and KGX each give you when you start a reference graph?
+6. In the worked example, what does `rdfs:subClassOf*` not find without a reasoner, and what does
+   the SHACL shape reject?
 
 ## Further reading
 
 - [OBO Foundry](https://obofoundry.org/) · [Human Phenotype Ontology](https://hpo.jax.org/) · [Gene Ontology](https://geneontology.org/)
-- [UMLS](https://www.nlm.nih.gov/research/umls/index.html) · [SNOMED International](https://www.snomed.org/)
+- [Biolink Model](https://biolink.github.io/biolink-model/) · [Monarch Initiative](https://monarchinitiative.org/) · Putman et al., [The Monarch Initiative in 2024](https://doi.org/10.1093/nar/gkad1082), Nucleic Acids Res 2024
+- [UMLS](https://www.nlm.nih.gov/research/umls/index.html) and [how to license it](https://www.nlm.nih.gov/databases/umls.html) · [SNOMED International](https://www.snomed.org/) · [SNOMED CT licensing (NLM)](https://www.nlm.nih.gov/healthit/snomedct/snomed_licensing.html)
 - [W3C SPARQL 1.1](https://www.w3.org/TR/sparql11-overview/) · [W3C SHACL](https://www.w3.org/TR/shacl/) · [W3C OWL 2](https://www.w3.org/TR/owl2-overview/)
 - [FHIR RDF (Turtle) and ShEx](https://hl7.org/fhir/rdf.html) · [ISO/IEC 39075 GQL (JTC 1 overview)](https://www.jtc1info.org/wp-content/uploads/2024/04/2024-Article-39075-Database-Language-GQL.docx.pdf)
 - [Clinical terminologies](../02-interoperability/03-terminologies.md) · [OMOP CDM](../02-interoperability/04-omop-cdm.md) · [RAG over clinical corpora](../06-ai-ml/02-rag-clinical.md)

@@ -785,3 +785,15 @@ Unified Code for Units of Measure — the code system for units in lab results a
 
 ## XCPD and XCA
 IHE Cross-Community Patient Discovery and Cross-Community Access — the profiles for finding a patient in another community and then querying and retrieving their documents; the basis of document exchange between HIE networks and of QHIN query. Ref: [IHE ITI Technical Framework](https://profiles.ihe.net/ITI/TF/Volume1/ch-27.html). See [HIE architecture](docs/08-integration/06-hie-architecture.md).
+
+## Open Data Contract Standard
+Open, YAML-based standard for data contracts (schema, quality, ownership and service levels), maintained by the Bitol project under LF AI & Data; it succeeds the deprecated Data Contract Specification. Ref: [ODCS](https://bitol-io.github.io/open-data-contract-standard/latest/). See [Governance & data contracts](docs/05-data-platforms/03-governance-contracts.md).
+
+## target-trial emulation
+Designing an observational study by first writing down the protocol of the randomized trial it stands in for, then emulating each element (eligibility, treatment assignment, start of follow-up, outcome) in real-world data. Ref: [Hernán & Robins 2016](https://doi.org/10.1093/aje/kwv254). See [Real-world data & evidence](docs/05-data-platforms/02-rwd-rwe.md).
+
+## DARWIN EU
+The European Medicines Agency's federated network for generating real-world evidence from data partners across the EU, using the OMOP common data model. Ref: [EMA — DARWIN EU](https://www.ema.europa.eu/en/about-us/how-we-work/data-regulation-big-data-other-sources/real-world-evidence/data-analysis-real-world-interrogation-network-darwin-eu). See [Real-world data & evidence](docs/05-data-platforms/02-rwd-rwe.md).
+
+## Biolink Model
+Open data model defining the types of entities and associations in biological knowledge graphs, used to make graphs from different sources interoperable. Ref: [Biolink Model](https://biolink.github.io/biolink-model/). See [Knowledge graphs & ontologies](docs/05-data-platforms/09-knowledge-graphs-ontologies.md).

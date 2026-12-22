@@ -1,157 +1,277 @@
 # OHDSI end-to-end: from cohort to calibrated evidence
 
-> _Last reviewed: 2026-07-03 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
-- Trace the full OHDSI workflow from a cohort definition to a defensible, calibrated result.
-- Explain why cohort diagnostics and negative controls exist, and what failure mode each one catches.
-- Package a study so it runs unchanged across a network of sites without any patient-level data leaving a site.
+- Trace the OHDSI workflow from a concept set to a calibrated effect estimate, naming the tool used at each step.
+- Explain what cohort diagnostics, study diagnostics and negative controls each catch, and read a calibration result.
+- Describe how a Strategus analysis specification lets one study run at many sites, and what approvals each site still needs.
+- List the platform and operational constraints an architect must plan for before a site can join a network study.
 
 ## A schema is not a study
 
-[OMOP CDM](../02-interoperability/04-omop-cdm.md) gives every institution the same tables and
-vocabulary, which is necessary but not sufficient for evidence. **Getting to a number you can
-defend to a regulator or a payer** requires a specific, disciplined pipeline that the OHDSI
-community built precisely because raw observational data is noisy, biased, and inconsistent
-across sites. This chapter is the deep dive the OMOP chapter's "OHDSI analytics ecosystem" section
-only introduces — the actual sequence a real-world evidence study runs.
+The [OMOP CDM](../02-interoperability/04-omop-cdm.md) gives every institution the same tables and
+vocabulary. That is necessary for evidence, but it is not sufficient. Observational data is noisy,
+confounded and coded differently at every site, so the OHDSI community built a fixed sequence of
+checks around the analysis itself. This chapter walks that sequence. The OMOP chapter introduces the
+tools; [OMOP on the cloud](./01-omop-on-cloud.md) covers how to host the database they run against.
 
 ```mermaid
 flowchart TB
-  Concept["Concept set<br/>(standard codes + hierarchy)"] --> Cohort["Cohort definition<br/>(ATLAS)"]
-  Cohort --> Diag["Cohort diagnostics<br/>(does this cohort behave sanely here?)"]
-  Diag --> DQ["DQD / Achilles<br/>(is this database fit for this study?)"]
-  DQ --> Analysis["HADES analysis package<br/>(CohortMethod / PLP / SCCS)"]
-  Analysis --> NC["Negative controls<br/>+ empirical calibration"]
-  NC --> Evidence["Calibrated estimate<br/>(defensible)"]
-  Evidence --> Package["Study package (Strategus)<br/>versioned, shareable, re-runnable"]
-  Package -.->|runs locally, no PHI leaves| SiteA["Site A"] & SiteB["Site B"] & SiteC["Site C"]
+  Concept["Concept set<br/>(standard concepts + descendants)"] --> Cohort["Cohort definition<br/>(ATLAS or Capr)"]
+  Cohort --> Diag["CohortDiagnostics<br/>(does the cohort behave here?)"]
+  Diag --> DQ["DQD and Achilles<br/>(is this database fit for the study?)"]
+  DQ --> Analysis["HADES analysis<br/>(CohortMethod, SCCS, PLP)"]
+  Analysis --> NC["Negative controls<br/>and empirical calibration"]
+  NC --> Evidence["Calibrated estimate<br/>plus diagnostics"]
+  Evidence --> Spec["Strategus analysis specification<br/>(JSON, versioned)"]
+  Spec -.->|"runs locally, aggregates only"| Sites["Each network site<br/>(own OMOP CDM)"]
 ```
+
+**Version note (December 2026).** The current CDM is v5.5, released 25 August 2026. It adds seven
+optional fields and three vocabulary-metadata tables and removes nothing, so a v5.4 study runs
+unchanged. The CDM site lists DataQualityDashboard, Achilles, ATLAS and CohortDiagnostics as
+supporting v5.5 at the "legacy" level only (everything that existed in v5.4), with support for the
+new fields still in progress. Check the
+[support table](https://ohdsi.github.io/CommonDataModel/) before a study depends on a v5.5 field.
 
 ## 1. Concept sets and cohort definitions
 
-A **concept set** is a named group of standard concepts (e.g. "Type 2 diabetes" = a SNOMED code
-plus its descendants) built in **Athena**, the OMOP vocabulary browser. A **cohort definition** is
-a set of people who satisfy criteria over time — an index event, inclusion rules, and (for some
-designs) an exit strategy — expressed against concept sets, not raw source codes. This is the
-first place precision matters: too broad a concept set drags in unrelated patients; too narrow
-one silently excludes real cases the ICD-10-to-SNOMED mapping missed.
+A **concept set** is a reusable expression over standard concepts. Each entry can include its
+descendants, include mapped concepts, or be excluded. The Book of OHDSI's example includes
+"Myocardial infarction" with descendants and excludes "Old myocardial infarction" with descendants.
+Concept sets are built in **ATLAS** (or in code). **Athena** is something else: the site where you
+browse and download the standardized vocabularies that the concept set refers to.
 
-## 2. ATLAS — authoring without hand-written SQL
+A **cohort definition** is a set of people who meet criteria for a period of time. It has a cohort
+entry event, inclusion criteria with temporal logic relative to the index date, and an exit rule.
+It is written against concept sets, never against raw source codes. A concept set that is too
+broad pulls in unrelated patients. One that is too narrow drops real cases that the source-to-standard
+mapping sent to a neighbouring concept.
 
-**ATLAS** is OHDSI's web application for building all of the above visually — concept set
-browsing, cohort definition, cohort characterization (baseline patient profile), and incidence-rate
-calculation — and it compiles definitions to portable SQL that runs against any OMOP CDM. Most
-analysts never hand-write the cohort SQL; they author in ATLAS and let it generate (and version)
-the query. Treat ATLAS the way you'd treat a low-code layer over the rest of this pipeline: fast
-to author in, but every cohort it produces still needs the validation step below before you trust
-it in a study.
+## 2. Authoring: ATLAS, or code
 
-## 3. Cohort diagnostics — validate before you trust
+**ATLAS** is the OHDSI web application for building concept sets and cohort definitions, and for
+characterization and incidence analyses. A definition can be exported as JSON or as SQL for
+the target database. Two HADES packages give a code-first route to the same JSON:
+**Capr** builds definitions in R, and **CirceR** renders them to SQL or Markdown. The
+**PhenotypeLibrary** package holds community-maintained definitions that are a better starting
+point than a blank screen. Whichever route you use, the artifact to put under version control is
+the cohort JSON.
 
-**Cohort Diagnostics** is a dedicated HADES R package that runs *before* a cohort is used in any
-real analysis, and it is the step teams most often skip under deadline pressure — which is exactly
-when it catches the most expensive mistakes. It checks:
+## 3. Cohort diagnostics
 
-- **Incidence rate over time and across databases** — a cohort whose incidence swings wildly
-  between sites (or across calendar years, e.g. around an ICD-9→ICD-10 transition) signals a
-  definition or mapping problem, not a real epidemiological trend.
-- **Index-event breakdown** — which specific codes actually triggered cohort entry at each site;
-  reveals when a "typical" trigger you assumed is rare or absent at a given site.
-- **Orphan concepts** — codes present in the data that *should* have matched your concept set's
-  intent but weren't included (usually a vocabulary-mapping gap), and the reverse: concepts in
-  your set that never actually occur in this database.
-- **Time distributions** — how much observation time surrounds the index event, since thin
-  follow-up quietly invalidates outcome-window assumptions.
+**CohortDiagnostics** runs before a cohort is used in an analysis. The checks that find the most
+problems are:
 
-**Design implication:** in a network study, the *same* cohort definition can behave sensibly at
-one site and nonsensically at another purely because of local coding practice — this is precisely
-why cohort diagnostics run **per site**, not once centrally.
+- **Incidence rate** across calendar years, age and gender. A step change around a coding
+  transition points to a mapping problem, not an epidemic.
+- **Index-event breakdown**: which concepts actually triggered cohort entry at this site.
+- **Orphan concepts**: concepts present in the data that look as if they belong in the concept set
+  but are not in it.
+- **Inclusion statistics**: how many people each inclusion rule removes.
+- **Visit context, cohort overlap and temporal characterization**: where the index event occurs,
+  how cohorts relate, and what patients look like before and after index.
 
-## 4. DQD and Achilles, in the study context
+The same definition can behave sensibly at one site and badly at another because of local coding
+practice. Diagnostics therefore run at every site, and the per-site output is a study result in its
+own right.
 
-[OMOP on the cloud](./01-omop-on-cloud.md)-time ETL validation already introduced **Achilles**
-(database characterization) and the **Data Quality Dashboard (DQD)**. In a study pipeline they
-reappear with a narrower purpose: a **per-study fitness gate**. A database can pass ETL-time DQD
-checks generally and still be unfit for *this specific study* — e.g. too few years of drug
-exposure captured to assess a five-year outcome. Re-running DQD/Achilles scoped to the study's
-actual data window is standard practice, not redundant with the earlier ETL validation.
+## 4. Database fitness: DQD and Achilles in the study context
 
-## 5. HADES — the analysis itself
+**Achilles** characterizes the whole database. The **DataQualityDashboard (DQD)** runs more than
+3,500 checks organized by the Kahn framework (conformance, completeness, plausibility), and the CDM
+working group states that it must be run before a database takes part in an OHDSI network study.
+A database can pass DQD overall and still be unfit for one study, for example because drug exposure
+history is too short for a five-year outcome. Two tools narrow the question. DQD accepts a
+`cohortDefinitionId`, so the checks run on the study cohort only. **DbDiagnostics** builds a
+database profile from Achilles and DQD output and tests it against the requirements of a specific
+question.
 
-**HADES** (Health Analytics Data-to-Evidence Suite) is the family of R packages that perform the
-actual statistical work, all built on the same target/comparator/outcome cohort framework so
-methods are consistent across studies:
+## 5. HADES: the analysis packages
 
-| Package | Design | Answers |
+**HADES** (Health Analytics Data-to-Evidence Suite) is the set of R packages that do the
+statistical work. The estimation and prediction packages are:
+
+| Package | Design | Question it answers |
 | --- | --- | --- |
-| **CohortMethod** | New-user comparative cohort, propensity-score adjusted | "Does drug A vs drug B change the risk of outcome X?" |
-| **SelfControlledCaseSeries (SCCS)** | Within-person, self-controlled | "Does risk of X change in the period after exposure, compared to the same person's baseline?" |
-| **PatientLevelPrediction (PLP)** | Supervised prediction model | "Given this patient's history, what's their risk of X in the next year?" — see [Machine learning on clinical data](../06-ai-ml/09-clinical-predictive-modeling.md) |
-| **CaseControl** | Case-control, matched on risk sets | "Among people with outcome X, were they more likely to have been exposed?" |
+| **CohortMethod** | New-user comparative cohort with large-scale propensity models | Does drug A change the risk of outcome X compared with drug B? |
+| **SelfControlledCaseSeries** | Within-person comparison of exposed and unexposed time | Does risk rise after exposure, compared with the same person's other time? |
+| **SelfControlledCohort** | Self-controlled, time before exposure as control | Is the outcome rate after exposure higher than before it? |
+| **PatientLevelPrediction** | Supervised prediction model | What is this patient's risk of X in the next year? See [predictive modeling](../06-ai-ml/09-clinical-predictive-modeling.md). |
+| **EvidenceSynthesis** | Meta-analysis across sites | What is the combined estimate when patient-level data cannot be pooled? |
 
-## 6. Negative controls & empirical calibration — the defensibility mechanism
+The older CaseControl package is no longer supported and is not in the
+[HADES package list](https://ohdsi.github.io/Hades/packages.html).
 
-This is OHDSI's most important methodological contribution, and the one most teams outside the
-community skip: **observational analyses have systematic error (residual confounding, measurement
-error) that a p-value from the naive statistical model does not capture.** The fix:
+HADES packages reach the database through DatabaseConnector and SqlRender. As of December 2026 the
+supported platforms include PostgreSQL, SQL Server, Oracle, Amazon Redshift, Google BigQuery,
+Snowflake, Apache Spark (the dialect used for Databricks), Azure Synapse dedicated pools and DuckDB.
+The [platform table](https://ohdsi.github.io/Hades/supportedPlatforms.html) also shows which are
+exercised in HADES continuous integration. BigQuery, Snowflake, Spark and Synapse are supported but
+are not marked as tested there, so budget time for dialect issues on those platforms.
 
-1. **Choose negative control outcomes** — outcomes with **no plausible causal relationship** to
-   the exposure being studied (and, in some designs, negative control exposures, or synthetic
-   *positive* controls with an injected known effect size).
-2. **Run the exact same analysis pipeline against every negative control**, unchanged. If the
-   method were unbiased, every negative control's estimated effect should center on the null
-   (relative risk of 1).
-3. **Empirical calibration** uses the *actual distribution* of negative-control estimates from
-   this specific database and method to recalibrate the real result's confidence interval and
-   p-value — reporting significance relative to the method's demonstrated real-world error rate on
-   this data, not an idealized textbook assumption.
+CohortMethod also produces **study diagnostics** that decide whether an estimate may be reported at
+all. Its default thresholds are:
 
-A result that looks statistically significant before calibration can become non-significant after
-— and that is the pipeline working correctly, not failing. **Skipping this step is why so much
-observational research doesn't replicate**; it is the single highest-leverage step in this whole
-chapter for anyone deciding whether to trust an RWE result (see [RWD & RWE](./02-rwd-rwe.md) on
-regulatory acceptability of RWE more broadly).
+| Diagnostic | Default threshold | What a failure means |
+| --- | --- | --- |
+| Standardized difference of means (covariate balance) | at most 0.1 for every covariate | Groups still differ after propensity adjustment |
+| Equipoise | at least 0.2 | Too few patients could plausibly have received either treatment |
+| Minimum detectable relative risk (MDRR) | at most 10 | The study is too small to detect a realistic effect |
+| Expected absolute systematic error (EASE) | at most 0.25 | Negative controls show too much residual bias |
 
-## 7. The study package — reproducible and network-ready
+The thresholds decide whether an analysis passes or fails diagnostics when results are exported.
+Agree them in the protocol before anyone sees an effect estimate, and do not report an estimate
+from an analysis that failed.
 
-**Strategus** (and the broader "OHDSI study package" convention) bundles everything above — concept
-sets, cohort definitions, the analysis specification, the negative-control set, and execution
-settings — into one versioned R package. Handed to any site in a network study, it runs
-**locally against that site's own OMOP CDM** and returns only aggregate, de-identified results —
-never patient-level data. This is what makes a 30-hospital OHDSI network study operationally
-possible without a single new data-sharing agreement moving PHI between institutions, and it is
-the same "run once, execute everywhere unchanged" property that made OMOP itself valuable in the
-first place.
+## 6. Negative controls and empirical calibration
+
+A p-value from the outcome model reflects random error only. It says nothing about confounding or
+measurement error. OHDSI measures that systematic error with control questions whose answer is known.
+
+1. **Negative controls** are exposure-outcome pairs believed to have no causal relationship. Run the
+   identical analysis on each. An unbiased method would return estimates scattered around a
+   relative risk of 1.
+2. **P-value calibration** fits an **empirical null distribution** to the negative-control
+   estimates. The calibrated p-value is the probability of the observed estimate under that
+   null, so it accounts for systematic as well as random error. Negative controls are enough for this step.
+3. **Confidence-interval calibration** needs to know how error changes when the true effect is
+   not 1. Either you assume it does not change (and convert the null into an error model), or
+   you estimate it from **positive controls**. Real positive controls are scarce, so OHDSI creates
+   synthetic ones by injecting simulated outcomes on top of negative controls.
+
+### Worked example: one estimate, before and after
+
+The EmpiricalCalibration package ships the data from a replication of a published comparison of
+dabigatran with warfarin for gastrointestinal bleeding, run without confounding adjustment.
+
+```r
+library(EmpiricalCalibration)
+data(southworthReplication)
+
+est      <- southworthReplication[is.na(southworthReplication$trueLogRr), ]
+controls <- southworthReplication[!is.na(southworthReplication$trueLogRr), ]
+negatives <- controls[controls$trueLogRr == 0, ]
+
+computeTraditionalCi(est$logRr, est$seLogRr)          # RR 0.70 (0.61 to 0.80)
+
+null <- fitNull(negatives$logRr, negatives$seLogRr)   # negative controls only
+calibrateP(null, est$logRr, est$seLogRr)
+
+model <- fitSystematicErrorModel(controls$logRr, controls$seLogRr, controls$trueLogRr)
+exp(calibrateConfidenceInterval(est$logRr, est$seLogRr, model)[, 1:3])
+                                                      # RR 0.73 (0.48 to 1.11)
+```
+
+The uncalibrated interval excludes 1 and looks like a clear protective effect. The calibrated
+interval includes 1. The point estimate barely moved; what changed is the honest width of the
+uncertainty once this design's demonstrated error on this database is counted. Report the
+calibrated result, and publish the control estimates beside it.
+
+## 7. The study as a specification: Strategus
+
+**Strategus** is an R package that coordinates and executes HADES modules. The study itself is an
+**analysis specification saved as JSON**. It holds shared resources (cohort definitions and the
+negative-control outcome set) and one settings block per module. Sites install Strategus, receive
+the JSON and a pinned `renv.lock`, and run it against their own CDM.
+
+```r
+library(Strategus)
+
+# Study lead: compose the specification once
+cg <- CohortGeneratorModule$new()
+cd <- CohortDiagnosticsModule$new()
+spec <- createEmptyAnalysisSpecificiations() |>   # spelling as exported by the package
+  addSharedResources(cg$createCohortSharedResourceSpecifications(cohortDefinitionSet)) |>
+  addSharedResources(cg$createNegativeControlOutcomeCohortSharedResourceSpecifications(
+    negativeControlOutcomeCohortSet = ncoCohortSet,
+    occurrenceType = "all", detectOnDescendants = TRUE)) |>
+  addModuleSpecifications(cg$createModuleSpecifications(generateStats = TRUE)) |>
+  addModuleSpecifications(cd$createModuleSpecifications(runOrphanConcepts = TRUE))
+ParallelLogger::saveSettingsToJson(spec, "analysisSpecification.json")
+
+# Each site: local settings, then execute
+settings <- createCdmExecutionSettings(
+  workDatabaseSchema = "scratch", cdmDatabaseSchema = "cdm",
+  cohortTableNames = CohortGenerator::getCohortTableNames("study_cohort"),
+  workFolder = "work", resultsFolder = "results", minCellCount = 5)
+execute(connectionDetails = connectionDetails,
+        analysisSpecifications = ParallelLogger::loadSettingsFromJson("analysisSpecification.json"),
+        executionSettings = settings)
+```
+
+Each module writes its results as CSV files on purpose, so the site analyst can read them before
+anything is sent. `minCellCount` masks counts below the threshold. Patient-level data is never pooled; the
+coordinating site receives aggregate files and combines them, typically with EvidenceSynthesis.
+
+**What this does not remove.** The Book of OHDSI notes that many organizations do not require a
+data-sharing agreement for aggregate results, but some do. Every site still does its own due
+diligence: review of the public protocol, Institutional Review Board approval or exemption where
+required, a check of the output against local small-cell rules, and sign-off on the transfer method.
+The distributed design removes the transfer of patient-level data. It does not remove governance.
+
+## 8. Where studies fail in practice
+
+| Failure | How it shows up | Mitigation |
+| --- | --- | --- |
+| Vocabulary versions differ between sites | The same concept set resolves to different concepts | Record the vocabulary version in the results; refresh from Athena before the study |
+| R environment drift | Module errors or different numbers at one site | Restore the pinned `renv.lock`; run in a container image shared with the specification |
+| Scratch schema not writable | Cohort generation fails | Provision a work schema with create-table rights; the CDM schema stays read-only |
+| Too few negative controls with data | Unstable empirical null | Choose controls by prevalence so enough of them have outcomes at each site |
+| Diagnostics relaxed after unblinding | Result cannot be defended | Fix thresholds in the protocol and keep the failed-diagnostic record |
+| Small counts in result files | Site refuses to release results | Review the CSVs locally; set `minCellCount` to the site's own rule |
+
+How regulators weigh this kind of evidence, including the FDA real-world evidence guidances, ICH
+M14 and the EMA's DARWIN EU network (which runs on OMOP), is covered in
+[RWD and RWE](./02-rwd-rwe.md).
+
+## Lab
+
+No lab repository is attached to this chapter. Steps 1 to 3 need only R and one CRAN package.
+Step 4 is optional and also needs Java and the Strategus package from GitHub.
+
+1. Install `EmpiricalCalibration` and run the worked example in section 6. Confirm the two intervals.
+2. Replace `fitSystematicErrorModel(...)` with `convertNullToErrorModel(null)`. State the assumption
+   you just made and compare the calibrated interval.
+3. Run `plotCalibrationEffect(negatives$logRr, negatives$seLogRr, est$logRr, est$seLogRr, null)`.
+   Count roughly how many negative controls fall in the "significant" region of the uncalibrated plot.
+4. Install `Eunomia` (a simulated CDM on SQLite) and `Strategus`, then follow the
+   [Execute Strategus](https://ohdsi.github.io/Strategus/articles/ExecuteStrategus.html) article.
+   List the result files each module wrote and mark any column you would review before release.
 
 ## Design guidance
 
-1. **Never skip cohort diagnostics** under deadline pressure — it is cheapest to run before the
-   study, not after a reviewer asks why your incidence rate looks implausible.
-2. **Re-run DQD/Achilles scoped to the study window**, not just at ETL time — database fitness is
-   study-specific.
-3. **Always include negative controls** and report calibrated, not raw, estimates — an
-   uncalibrated observational result is not yet evidence.
-4. **Package the study, don't script it ad hoc** — a Strategus-style package is what lets the same
-   analysis run unchanged at every network site, which is the whole point of standardizing to OMOP.
-5. **Treat per-site diagnostics as a first-class output**, not a side artifact — a cohort that
-   misbehaves at one site is information about that site's data, not noise to average away.
+1. **Version the cohort JSON and the analysis specification**, not screenshots of ATLAS.
+2. **Run CohortDiagnostics at every site** and treat a misbehaving cohort as information about that site.
+3. **Gate on database fitness per study**, using cohort-scoped DQD or DbDiagnostics.
+4. **Pre-specify diagnostics thresholds** and report which analyses failed them.
+5. **Always include negative controls**; add synthetic positive controls when you report intervals.
+6. **Give each site a container, a read-only CDM grant and a writable scratch schema** before the study starts.
+7. **Plan governance per site.** Aggregate-only results shorten the process; they do not replace it.
 
 ## Check yourself
 
-1. A cohort's incidence rate is 5x higher at one network site than every other. What OHDSI tool
-   surfaces this, and what are two plausible explanations?
-2. Why can a result be statistically significant before empirical calibration and not significant
-   after — and which of the two should you report?
-3. How does a Strategus-style study package let a 30-hospital network study run without a new
-   data-sharing agreement per site?
+1. Where is a concept set built, and what is Athena for?
+2. A cohort's incidence is five times higher at one site than at the others. Which tool shows this,
+   and which two of its outputs help explain it?
+3. Why are negative controls enough to calibrate a p-value but not, without an assumption, a
+   confidence interval?
+4. In the worked example, what changed between the uncalibrated and calibrated result, and which
+   should be reported?
+5. What is the Strategus "study" artifact, and what must a site still obtain before running it?
+6. Name two HADES-supported platforms that are not marked as tested in continuous integration.
 
 ## Further reading
 
-- [The Book of OHDSI — Cohort Diagnostics](https://ohdsi.github.io/TheBookOfOhdsi/)
-- [OHDSI HADES](https://ohdsi.github.io/Hades/) · [OHDSI Strategus](https://ohdsi.github.io/Strategus/)
-- [EmpiricalCalibration R package](https://ohdsi.github.io/EmpiricalCalibration/)
-- [OMOP Common Data Model](../02-interoperability/04-omop-cdm.md) · [Real-world data & evidence](./02-rwd-rwe.md)
+- [The Book of OHDSI: defining cohorts](https://ohdsi.github.io/TheBookOfOhdsi/Cohorts.html) · [method validity](https://ohdsi.github.io/TheBookOfOhdsi/MethodValidity.html) · [network research](https://ohdsi.github.io/TheBookOfOhdsi/NetworkResearch.html)
+- [HADES packages](https://ohdsi.github.io/Hades/packages.html) · [supported platforms](https://ohdsi.github.io/Hades/supportedPlatforms.html)
+- [CohortDiagnostics](https://ohdsi.github.io/CohortDiagnostics/) · [CohortMethod diagnostic thresholds](https://ohdsi.github.io/CohortMethod/reference/createCmDiagnosticThresholds.html)
+- [DataQualityDashboard](https://ohdsi.github.io/DataQualityDashboard/) · [DbDiagnostics](https://ohdsi.github.io/DbDiagnostics/)
+- [EmpiricalCalibration](https://ohdsi.github.io/EmpiricalCalibration/) · [confidence-interval calibration vignette](https://ohdsi.github.io/EmpiricalCalibration/articles/EmpiricalCiCalibrationVignette.html)
+- [Strategus](https://ohdsi.github.io/Strategus/) · [creating an analysis specification](https://ohdsi.github.io/Strategus/articles/CreatingAnalysisSpecification.html) · [study repository template](https://github.com/ohdsi-studies/StrategusStudyRepoTemplate)
+- [OMOP CDM v5.5 changes](https://ohdsi.github.io/CommonDataModel/cdm55Changes.html)
+- [OMOP Common Data Model](../02-interoperability/04-omop-cdm.md) · [Real-world data and evidence](./02-rwd-rwe.md)

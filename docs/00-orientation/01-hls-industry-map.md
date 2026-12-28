@@ -1,6 +1,6 @@
 # The HLS industry map
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -74,7 +74,7 @@ A pattern that is excellent for a provider (a FHIR interoperability gateway) is 
 
 ## HIPAA does not follow the data
 
-The most common segment error is assuming that "health data" means "HIPAA". HIPAA applies to *covered entities* (health plans, clearinghouses, and providers that bill electronically) and to *business associates* working for them ([HIPAA](../03-compliance/00-hipaa.md)). The same blood-pressure reading is regulated differently depending on who holds it:
+The most common segment error is assuming that "health data" means "HIPAA". HIPAA applies to *covered entities* (health plans, clearinghouses, and providers that conduct HIPAA standard transactions electronically, which covers most that bill) and to *business associates* working for them ([HIPAA](../03-compliance/00-hipaa.md)). The same blood-pressure reading is regulated differently depending on who holds it:
 
 | Holder | Regime | Why |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ A 61-year-old is diagnosed with lung cancer, treated at a health system, and enr
 | Prior authorization and claim | Payer | Claims platform | X12 278, 837, 835 | [Claims standards](../02-interoperability/09-cda-x12-claims.md) |
 | Oral oncology drug | PBM | Adjudication engine | NCPDP | same |
 | Trial enrollment | Pharma, CRO | EDC | CDASH forms to SDTM | [Clinical trial technology](../02-interoperability/12-clinical-trial-tech.md) |
-| Cancer registry report | Public health | State registry | Registry-specific formats | [Oncology data](../02-interoperability/10-oncology-data.md) |
+| Cancer registry report | Public health | State registry | NAACCR XML (plus HL7v2 and CDA feeds into the registry) | [Oncology data](../02-interoperability/10-oncology-data.md) |
 
 Three things to notice:
 

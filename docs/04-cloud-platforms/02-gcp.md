@@ -159,7 +159,7 @@ The job's service account needs the Batch Agent Reporter role and access to the 
 
 - **Lifecycle risk is the main Google-specific risk.** Four health-related services were shut down between July 2025 and May 2026, and a fifth is deprecated with an end date. Mitigate by keeping the durable layer on the stores and BigQuery, and by putting anything built on a healthcare-branded AI service behind your own interface.
 - **Naming churn hides capability.** A feature can look missing because it moved from "Vertex AI" documentation to "Gemini platform" documentation. Search the current documentation by capability and use the naming-change table in the platform's release notes.
-- **The HL7v2 path has more moving parts than the diagram suggests**: adapter, store, Pub/Sub, Dataflow and mappings. Azure's FHIR service offers a `$convert-data` operation, but its default templates are not intended for production, so on every cloud you end up owning the MLLP endpoint and the mappings.
+- **The HL7v2 path has more moving parts than the diagram suggests**: adapter, store, Pub/Sub, Dataflow and mappings. Azure's FHIR service offers a `$convert-data` operation, but its default templates are not intended for production, Azure Logic Apps does have an [MLLP connector](https://learn.microsoft.com/en-us/azure/logic-apps/connectors/integrate-healthcare-systems), in public preview and for hybrid deployment only, so it runs on infrastructure you operate. On every cloud, plan to own the MLLP endpoint and the mappings.
 - **Schema depth in BigQuery.** The analytics schemas cap recursive structures and can hit BigQuery's column limit on wide resources. Test with your real profiles and extensions, not with sample data.
 
 ## When Google Cloud is the right call

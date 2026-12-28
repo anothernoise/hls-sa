@@ -1,13 +1,13 @@
 # Health system operations, clinical workflows & care economics
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
 - Describe how a hospital or health system is organized and run day to day.
-- Explain the payment mechanisms (DRGs, RVUs, episode payment, capitation) that decide who is paid what for an encounter, and who carries the financial risk under each.
+- Explain the payment mechanisms (DRGs, APCs, RVUs, episode payment, capitation) that decide who is paid what for an encounter, and who carries the financial risk under each.
 - Put a rough dollar figure on a workflow change using the published Medicare conversion factor.
 - Say what a clinical unit and a billing office do when a system is down, and why your design must answer that question.
 - Map a health system's stakeholders to their incentives, and frame one design that holds up against all of them.
@@ -20,7 +20,7 @@ A design that is technically correct and operationally naive still fails. A syst
 flowchart TB
   Ops["How the org runs<br/>(service lines, staffing, capacity)"] --> Workflow
   Workflow["Clinical workflows<br/>(admission → care team → discharge)"] --> Economics
-  Economics["Care delivery economics<br/>(DRG / RVU / capitation)"] --> Incentives
+  Economics["Care delivery economics<br/>(DRG / APC / RVU / capitation)"] --> Incentives
   Incentives["Stakeholder incentives<br/>(CFO / CMO / CNO / CIO)"] --> Design["Your design decision"]
   Design -.->|"feeds back"| Ops
 ```
@@ -64,6 +64,7 @@ How a hospital is paid for an encounter explains why some projects are funded at
 
 - **DRG (Diagnosis-Related Group).** Under Medicare's inpatient prospective payment system, each admission is grouped into a DRG from its diagnoses and procedures. The hospital's base rate, adjusted for the local wage index, is multiplied by the DRG's weight, with add-ons for teaching hospitals, hospitals serving many low-income patients, and unusually costly "outlier" cases ([CMS](https://www.cms.gov/medicare/payment/prospective-payment-systems/acute-inpatient-pps)). The amount does not depend on that stay's actual cost. Two consequences follow: the **hospital carries the cost risk of each admission**, so length of stay matters, and documentation and coding decide which DRG is assigned, so an under-coded stay is under-paid.
 - **RVU (Relative Value Unit).** Medicare's physician fee schedule pays professional services in every setting, inpatient and outpatient. Each service has three RVU components (work, practice expense, malpractice), each multiplied by a geographic index for the locality ([CMS](https://www.cms.gov/medicare/physician-fee-schedule/search/overview)); the sum is multiplied by a dollar **conversion factor**. Many health systems still tie physician compensation to work RVUs produced, which is why clinicians resist any workflow change that costs time without producing billable work.
+- **APC (Ambulatory Payment Classification).** Under the Outpatient Prospective Payment System (OPPS), hospital outpatient services such as surgery, emergency and clinic visits, and diagnostic imaging are grouped into APCs, each with a set rate (a relative weight times a conversion factor, wage-adjusted). Many supplies and drugs are packaged into that rate ([CMS](https://www.cms.gov/outreach-and-education/medicare-learning-network-mln/mlnproducts/html/medicare-payment-systems.html)). This pays the facility; the physician is still paid under the fee schedule. Ambulatory surgery centers have their own payment system built on the APC weights.
 - **Episode payment.** One target price covers a procedure and the care after it. Medicare's current model is **TEAM** (Transforming Episode Accountability Model): mandatory for hospitals in selected areas from 1 January 2026 to 31 December 2030, covering five surgical episodes (lower-extremity joint replacement, hip and femur fracture surgery, spinal fusion, coronary artery bypass graft, major bowel procedure) through 30 days after discharge. Spending is reconciled against a risk-adjusted target with a quality adjustment ([CMS](https://www.cms.gov/priorities/innovation/innovation-models/team-model)). It follows BPCI Advanced, which ended on 31 December 2025.
 - **Capitation and shared savings.** A fixed per-member-per-month payment regardless of utilization, or an Accountable Care Organization (ACO) contract that shares savings against a benchmark. The incentive **flips**: fewer, better-coordinated encounters raise margin. The payer-side view is in [payer & value-based care](../02-interoperability/11-payer-value-based-care.md).
 
@@ -71,6 +72,7 @@ How a hospital is paid for an encounter explains why some projects are funded at
 | --- | --- | --- | --- |
 | Professional fee-for-service (RVU) | Payer bears utilization risk | Volume of billable services | Scheduling, charge capture, documentation speed |
 | Inpatient prospective payment (DRG) | Hospital bears cost per admission; payer bears the number of admissions | Complete coding, shorter stays | Clinical documentation improvement, discharge planning, capacity management |
+| Outpatient prospective payment (APC) | Hospital bears cost of each outpatient service; payer bears volume | Complete coding, efficient throughput | Charge capture, coding, scheduling, supply and drug cost tracking |
 | Episode payment (TEAM) | Hospital bears episode cost, including post-acute care it does not deliver | Coordination across the episode | Post-acute tracking, event notifications, episode analytics |
 | Shared savings (ACO) | Shared between payer and provider group | Lower total cost with quality maintained | Attribution, care gaps, population analytics |
 | Capitation | Provider | Fewer avoidable encounters | Care management, risk stratification |

@@ -1,6 +1,6 @@
 # Vendor & RFP evaluation framework
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -45,7 +45,7 @@ flowchart TB
 | "HIPAA compliant" | A signed BAA, and the vendor's own risk analysis summary | There is no HIPAA certification. The claim alone is worth nothing |
 | "HITRUST certified" | The certification letter: which assessment type (e1, i1 or r2), which systems are in scope, expiry date | [HITRUST](../03-compliance/01-hitrust.md); scope is where the surprises are |
 | "SOC 2" | The Type II report, its period, the exceptions noted, and the complementary user-entity controls you must run | Read the exceptions and the user-control list, not the cover page |
-| "FDA cleared" (AI or device software) | The clearance number and the cleared indications for use | FDA's [510(k) database](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/pmn.cfm) and its [list of AI-enabled devices](https://www.fda.gov/medical-devices/software-medical-device-samd/artificial-intelligence-enabled-medical-devices). Check that your intended use is inside the cleared one ([FDA SaMD](../06-ai-ml/05-fda-samd.md)) |
+| "FDA cleared" (AI or device software) | The clearance number and the cleared indications for use | FDA's [510(k)](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/pmn.cfm), [De Novo](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/denovo.cfm) and [PMA](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpma/pma.cfm) databases (De Novo and PMA devices are "authorized" or "approved", not "cleared"), and its [list of AI-enabled devices](https://www.fda.gov/medical-devices/software-medical-device-samd/artificial-intelligence-enabled-medical-devices). Check that your intended use is inside the cleared one ([FDA SaMD](../06-ai-ml/05-fda-samd.md)) |
 | "Validated AI" | Performance by subgroup, the validation population, the change policy, a model card | No longer supplied through ONC certification, so require it by contract ([regulated AI artifacts](../06-ai-ml/07-regulated-ai-artifacts.md)) |
 | "Secure" | Latest penetration-test summary, software bill of materials, vulnerability disclosure policy, how updates are staged | Staging of updates is the lesson of case 6 in the [failure-mode case studies](./05-failure-mode-case-studies.md) |
 
@@ -90,7 +90,7 @@ B leads C by 0.10. Before calling that a result, test it. Suppose the CFO had ar
 | Original weights | 3.60 | 3.80 | 3.70 |
 | TCO 30, functional fit 20 | 3.40 | 3.60 | 3.80 |
 
-The order reverses. Two conclusions follow. First, this is why weights are frozen in advance: with a margin this small, whoever sets the weights afterwards picks the winner. Second, a gap of 0.10 is a tie. The scorecard has done its job by eliminating A; B against C is decided by the proof of concept, the reference calls and the contract terms, and the decision record should say so.
+The top two swap. Two conclusions follow. First, this is why weights are frozen in advance: with a margin this small, whoever sets the weights afterwards picks the winner. Second, a gap of 0.10 is a tie. The scorecard has done its job by eliminating A; B against C is decided by the proof of concept, the reference calls and the contract terms, and the decision record should say so.
 
 ## Proof of concept and references
 
@@ -150,13 +150,13 @@ A self-contained exercise:
 1. Why should "signs our BAA" be a gate and not a scored criterion?
 2. In the worked example, what are the weighted scores under the original weights, and what happens when TCO and functional fit swap weights? What do you conclude?
 3. A vendor says it is "HIPAA certified" and "HITRUST certified". What is wrong with the first claim, and what three facts do you need about the second?
-4. Where do you verify an ONC certification and an FDA clearance?
+4. Where do you verify an ONC certification and an FDA marketing authorization (510(k), De Novo or PMA)?
 5. Name three contract terms that are architecture concerns, and why.
 
 ## Further reading
 
 - ONC [Certified Health IT Product List](https://chpl.healthit.gov/)
-- FDA [510(k) premarket notification database](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/pmn.cfm) · [AI-enabled medical devices list](https://www.fda.gov/medical-devices/software-medical-device-samd/artificial-intelligence-enabled-medical-devices)
+- FDA [510(k) premarket notification database](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/pmn.cfm) · [De Novo database](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/denovo.cfm) · [PMA database](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpma/pma.cfm) · [AI-enabled medical devices list](https://www.fda.gov/medical-devices/software-medical-device-samd/artificial-intelligence-enabled-medical-devices)
 - [HITRUST assessments and certifications](https://hitrustalliance.net/assessments-and-certifications)
 - [KLAS Research](https://klasresearch.com/) — vendor performance data reported by customers
 - [Discovery and requirements](./00-discovery-requirements.md) · [Trade-offs and TCO](../01-foundations/03-tradeoffs-tco.md) · [C4 and ADRs](../01-foundations/02-c4-and-adrs.md) · [HITRUST evidence pack lab](../03-compliance/08-hitrust-evidence-lab.md)

@@ -1,6 +1,6 @@
 # Security review
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -81,6 +81,7 @@ The scales are the organization's, not yours. The architect proposes; a named ri
 - **Network.** PHI stores on private networks, private endpoints to managed services, no public buckets, controlled egress, segmentation that limits lateral movement.
 - **Audit.** Record who did what to whose data. The Rule sets no retention period for audit logs; six years is a common policy borrowed from the documentation rule (164.316(b)(2)(i)). Write-once storage is an organizational choice that makes the log credible.
 - **Vendors.** A business associate agreement with every party that handles PHI, including logging, support and AI services. See the [vendor evaluation](./06-vendor-rfp-evaluation.md).
+- **Vulnerabilities and software supply chain.** Patch operating systems, dependencies and images within agreed deadlines, scan for vulnerabilities on a schedule, commission penetration tests, scan dependencies in the pipeline and keep a software bill of materials (SBOM). The January 2025 proposed rule would require vulnerability scans at least every six months and penetration tests at least every 12 months; it is not final as of December 2026.
 - **Secrets.** A managed secret store with rotation; nothing in code or images.
 - **Data lifecycle.** Retention, deletion, and de-identification before data leaves the trust boundary.
 - **Incident response.** A tested runbook and a breach-assessment path with named roles.
@@ -95,7 +96,7 @@ HIPAA's audit-controls standard (164.312(b)) asks for mechanisms that record and
 - **IHE ATNA** (Audit Trail and Node Authentication) is the long-standing profile for node authentication, event logging and a central audit record repository. It is what health information exchanges and imaging systems expect.
 - **IHE BALP** (Basic Audit Log Patterns) profiles AuditEvent for common cases such as RESTful reads and token-authorized access. It is a trial-implementation guide.
 
-**Break-glass** lets a clinician override a normal access restriction in an emergency. The design has four parts: a deliberate action with a stated reason, access that is limited in time and scope, an immediate alert to privacy staff, and review of every use. The audit record carries the purpose of use. A minimal R4 example for a break-glass read:
+**Break-glass** lets a clinician override a normal access restriction in an emergency. The design has four parts: a deliberate action with a stated reason, access that is limited in time and scope, an immediate alert to privacy staff, and review of every use. The audit record carries the purpose of use and the stated reason. This book records both in the event-level `purposeOfEvent`: the `BTG` code, with the clinician's reason in `text`. A minimal R4 example for a break-glass read:
 
 ```json
 {
@@ -110,21 +111,22 @@ HIPAA's audit-controls standard (164.312(b)) asks for mechanisms that record and
   "action": "R",
   "recorded": "2026-12-21T03:14:07Z",
   "outcome": "0",
+  "purposeOfEvent": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+          "code": "BTG",
+          "display": "break the glass"
+        }
+      ],
+      "text": "Patient unresponsive in ED; no treatment relationship on record"
+    }
+  ],
   "agent": [
     {
       "who": { "reference": "Practitioner/dr-osei" },
-      "requestor": true,
-      "purposeOfUse": [
-        {
-          "coding": [
-            {
-              "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
-              "code": "BTG",
-              "display": "break the glass"
-            }
-          ]
-        }
-      ]
+      "requestor": true
     }
   ],
   "source": { "observer": { "display": "fhir-gateway-prod" } },
@@ -144,7 +146,7 @@ HIPAA's audit-controls standard (164.312(b)) asks for mechanisms that record and
 }
 ```
 
-A rule that finds every event with purpose `BTG` and opens a review task is the control; the record alone is not. Audit records are themselves PHI, because they link a person to a patient, so protect and retain them like PHI.
+A rule that finds every event with purpose `BTG` and opens a review task is the control; the record alone is not. Some gateways and products record the purpose on `agent.purposeOfUse` instead, so if records come from more than one producer, the rule checks both elements. R4 defines no search parameter for either, so run the rule on the audit store or a custom `SearchParameter`. Audit records are themselves PHI, because they link a person to a patient, so protect and retain them like PHI.
 
 ## Availability is part of the review
 
@@ -165,8 +167,9 @@ Controls expressed as code can be proved. Infrastructure-as-code modules that en
 3. The threat model and the proposed risk-register rows.
 4. A control-to-requirement mapping, with a link to the code or configuration behind each control.
 5. The vendor list with BAA status.
-6. Contingency and downtime answers.
-7. Open questions and the decisions you want from the reviewers.
+6. The latest vulnerability scan and penetration-test results, with open findings and their due dates.
+7. Contingency and downtime answers.
+8. Open questions and the decisions you want from the reviewers.
 
 ## Lab
 

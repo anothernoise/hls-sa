@@ -38,7 +38,7 @@ You can already write code or build data pipelines. By the end you will:
 - **Labs.** Modules link a companion lab repo or give a self-contained exercise (see the
   status table below). Labs are where the learning sticks.
 - **Assessment.** Every chapter ends with *Check yourself* questions; each part has a lab
-  deliverable; the bootcamp ends with a **capstone** (Part 10) — design a multi-cloud,
+  deliverable; the bootcamp ends with a **capstone** (Part 10) — design a
   multi-jurisdiction HLS platform from a brief.
 - **Completion.** There is no exam or certificate. You have completed the bootcamp when you
   have lab work for your track and a capstone that holds up against the rubric in Part 10.
@@ -48,10 +48,10 @@ You can already write code or build data pipelines. By the end you will:
 Labs follow a two-repo model, and the lab set is still being built out — the table shows
 what you can run today.
 
-- **Starter repos (public).** Each lab has an open, public repo with the architecture
+- **Starter repos (public).** Most labs have an open, public repo with the architecture
   write-up and, where built, runnable code and step-by-step instructions. You fork or clone
-  these and build the solution yourself.
-- **Solution material (private).** Reference solutions, instructor notes and rubrics are
+  these and build the solution yourself. The others are in-chapter exercises.
+- **Solution material (private).** Reference solutions and instructor notes are
   kept in a private repository for enrolled participants. This material is in progress;
   ask about current availability (see **Licensing & access**).
 

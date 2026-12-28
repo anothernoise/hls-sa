@@ -1,6 +1,6 @@
 # Discovery & requirements
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -105,14 +105,16 @@ HIPAA's audit-controls standard sets no retention period and does not require im
 
 ### Write the hard ones as scenarios
 
-For the two or three NFRs that will shape the architecture, a one-line target is not enough. Write a quality scenario: who or what causes the event, under which conditions, what the system does, and how you measure it.
+For the two or three NFRs that will shape the architecture, a one-line target is not enough. Write a quality scenario with the six parts taught in [architecture thinking](../01-foundations/00-architecture-thinking.md): who or what causes the event, what happens, which part of the system it hits, under which conditions, what the system does, and how you measure it.
 
 | Part | Example |
 | --- | --- |
-| Source and stimulus | A clinician opens a patient's chart during morning rounds |
+| Source | A clinician on morning rounds |
+| Stimulus | Opens a patient's chart |
+| Artifact | The medication list in the FHIR API |
 | Environment | Peak hour, 1,000 FHIR reads per minute, one availability zone degraded |
 | Response | The medication list is returned from the FHIR API |
-| Measure | 95% of reads complete within 500 ms; none fail |
+| Response measure | 95% of reads complete within 500 ms; none fail |
 
 The environment line is where most real requirements hide. "Fast" on a quiet afternoon and "fast during a zone failure" are different designs.
 
@@ -190,7 +192,7 @@ A self-contained exercise; no repository is needed.
 1. Pick a system you know, or the [capstone scenario](./03-capstone.md). Write ten interview questions, at least two for each of the four stakeholder groups.
 2. Have a colleague answer in role, vaguely. Convert five vague answers into measurable NFRs.
 3. Label each NFR as regulatory text, policy or stakeholder need, with the citation or the name.
-4. Write one quality scenario with all four parts, and compute the monthly downtime your availability target allows.
+4. Write one quality scenario with all six parts, and compute the monthly downtime your availability target allows.
 5. Fill in the one-page summary. Give it to someone who was not in the interviews and ask what they would build.
 
 ## Design guidance
@@ -207,7 +209,7 @@ A self-contained exercise; no repository is needed.
 
 1. A clinical stakeholder says "it needs to be always on". Which question turns that into a number, and how much downtime a month does 99.9% allow?
 2. Does HIPAA require audit logs to be kept for six years on immutable storage? What does 164.312(b) actually require, and where does six years come from?
-3. What are the four parts of a quality scenario, and which one hides most real requirements?
+3. What are the six parts of a quality scenario, and which one hides most real requirements?
 4. Why ask for peak volume and the backlog after an outage instead of the daily average?
 5. Why write the requirements summary before drawing any architecture diagram?
 

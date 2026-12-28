@@ -1,6 +1,6 @@
 # Well-Architected frameworks
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -46,12 +46,12 @@ Design for operations from day one.
 
 A system that touches PHI must pass this pillar before anything else.
 
-- **Encryption.** The Security Rule marks encryption at rest and in transit as *addressable* ([45 CFR 164.312](https://www.ecfr.gov/current/title-45/section-164.312)) and names no algorithm. Treat it as required anyway: PHI encrypted to the standard in HHS guidance is not "unsecured", which decides whether a lost copy is a reportable breach. See [HIPAA](../03-compliance/00-hipaa.md).
+- **Encryption.** The Security Rule marks encryption at rest and in transit as *addressable* ([45 CFR 164.312](https://www.ecfr.gov/current/title-45/section-164.312)) and names no algorithm. OCR's January 2025 proposal to make encryption an explicit requirement is still not final as of December 2026. Treat it as required anyway: PHI encrypted to the standard in HHS guidance is not "unsecured", which decides whether a lost copy is a reportable breach. See [HIPAA](../03-compliance/00-hipaa.md).
 - **Least privilege and unique identity.** Unique user identification is a *required* specification. Shared service logins on clinical workstations fail this.
 - **Emergency access ("break-glass").** An emergency access procedure is also *required*. Design it: who may override, how the reason is captured, and who reviews each use afterwards.
 - **Audit controls.** The rule requires mechanisms that record and examine activity (164.312(b)). It does not define the record, so use a standard one (next section).
 - **BAA surface.** Count the vendors that touch PHI and must sign a Business Associate Agreement, including logging, monitoring, and model APIs. Fewer is better.
-- **Breach notification.** A covered entity must notify affected individuals without unreasonable delay and no later than 60 calendar days after discovery. For a breach of 500 or more individuals it notifies HHS at the same time; for smaller breaches it logs them and reports to HHS within 60 days after the end of the calendar year ([45 CFR 164.408](https://www.ecfr.gov/current/title-45/section-164.408)). The workflow needs a count of affected individuals, which depends on the audit record.
+- **Breach notification.** A covered entity must notify affected individuals without unreasonable delay and no later than 60 calendar days after discovery. For a breach of 500 or more individuals it notifies HHS at the same time; for smaller breaches it logs them and reports to HHS within 60 days after the end of the calendar year ([45 CFR 164.408](https://www.ecfr.gov/current/title-45/section-164.408)). More than 500 residents of one state or jurisdiction also means notice to prominent media there ([45 CFR 164.406](https://www.ecfr.gov/current/title-45/section-164.406)). A business associate, which a vendor handling PHI is, must notify the covered entity without unreasonable delay and within 60 days of discovery ([45 CFR 164.410](https://www.ecfr.gov/current/title-45/section-164.410)); the BAA often sets a shorter deadline. The workflow needs a count of affected individuals, which depends on the audit record.
 - **Risk analysis.** An accurate and thorough risk analysis is *required* (164.308(a)(1)). A WAF review feeds it; it does not replace it.
 
 ### Reliability
@@ -109,7 +109,8 @@ A break-glass read, as an R4 `AuditEvent`:
       "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
       "code": "BTG",
       "display": "break the glass"
-    }]
+    }],
+    "text": "Patient unresponsive in ED; no treatment relationship on record"
   }],
   "agent": [{
     "who": { "reference": "Practitioner/dr-4411" },
@@ -121,7 +122,7 @@ A break-glass read, as an R4 `AuditEvent`:
 }
 ```
 
-`type`, `recorded`, `agent.requestor`, and `source.observer` are mandatory in R4. The `purposeOfEvent` code is what lets a reviewer list every override from last night with one query. Design decisions that follow: the gateway or FHIR server writes the record, not the client; the store is append-only and separate from the systems it audits; and someone is assigned to review break-glass events. Retention is your decision, because 164.312(b) sets no period (see [HIPAA](../03-compliance/00-hipaa.md)). [API management](../08-integration/02-api-management.md) shows where the record is produced.
+`type`, `recorded`, `agent.requestor`, and `source.observer` are mandatory in R4. The `purposeOfEvent` code marks the read as an override, and its `text` carries the clinician's stated reason. R4 defines no search parameter for `purposeOfEvent` (or for `agent.purposeOfUse`), so a standard FHIR search cannot list last night's overrides: query the audit store directly or define a custom `SearchParameter` (R5 adds a `purpose` search parameter). Design decisions that follow: the gateway or FHIR server writes the record, not the client; the store is append-only and separate from the systems it audits; and someone is assigned to review break-glass events. Retention is your decision, because 164.312(b) sets no period (see [HIPAA](../03-compliance/00-hipaa.md)). [API management](../08-integration/02-api-management.md) shows where the record is produced.
 
 ## How the other frameworks compare
 

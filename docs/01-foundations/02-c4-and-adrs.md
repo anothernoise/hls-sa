@@ -1,6 +1,6 @@
 # C4 diagrams & ADRs
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -55,6 +55,7 @@ flowchart TB
   Clinician["Clinician<br/>[Person]"] -->|"uses"| App["SMART on FHIR app<br/>[Web app]"]
   App -->|"FHIR REST, OAuth 2.0<br/>(HTTPS)"| GW["API gateway<br/>[authorization, audit]"]
   GW --> Store
+  GW -->|"AuditEvent per request"| Audit["Audit store<br/>[append-only, separate account]"]
   Store -->|"$export NDJSON"| Lake["Analytics lakehouse<br/>[External]"]
 ```
 
@@ -72,6 +73,7 @@ A container diagram alone does not answer a healthcare reviewer's questions. Pai
 | Converter function | Passes | Us, on AWS | AWS BAA | n/a / TLS | Application log, no payloads | us-east-1 |
 | Managed FHIR store | Holds | AWS | AWS BAA | KMS key / TLS | CloudTrail records FHIR interactions | us-east-1 |
 | API gateway | Passes | Us, on AWS | AWS BAA | n/a / TLS | `AuditEvent` per request | us-east-1 |
+| Audit store (append-only) | Holds (patient and user identifiers) | Us, on AWS, separate account | AWS BAA | KMS key / TLS | Its own access is logged | us-east-1 |
 | SMART app | Displays; no local store | Us | AWS BAA for hosting | n/a / TLS | Through the gateway | us-east-1 |
 | Analytics lakehouse | Holds a copy | Data team | With the platform vendor | Yes / TLS | Platform query log | us-east-1 |
 
@@ -105,7 +107,7 @@ Do not write one for easily reversed choices or for decisions with only one reas
 | --- | --- | --- |
 | Sections | Title, Status, Context, Decision, Consequences | Context and Problem Statement; Decision Drivers; Considered Options; Decision Outcome (with Consequences and Confirmation); Pros and Cons of the Options; More Information |
 | Metadata | A "Status" line in the body | Optional YAML front matter: `status`, `date`, `decision-makers`, `consulted`, `informed` |
-| Location | Not prescribed; `doc/adr/` is common | `docs/decisions/`, files named `NNNN-title-with-dashes.md` |
+| Location | `doc/arch/adr-NNN.md` as proposed; `doc/adr/` is also common | `docs/decisions/`, files named `NNNN-title-with-dashes.md` |
 | Strength | Shortest; easy to adopt | Forces the options and their trade-offs onto the page |
 
 Either works. This book uses **MADR** (Markdown Architectural Decision Records), because listing the considered options is exactly what a design review asks for. In the template, Decision Drivers, Consequences, Confirmation, Pros and Cons of the Options, and More Information are marked optional. MADR also ships a minimal template with only Context and Problem Statement, Considered Options, and Decision Outcome with its Consequences.

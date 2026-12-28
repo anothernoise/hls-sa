@@ -1,6 +1,6 @@
 # Stakeholder management
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -81,25 +81,27 @@ Revisit the grid at each phase. Procurement has little interest until a contract
 
 A health system wants a predictive alert for inpatient deterioration, fed by vital signs and lab results, shown in the EHR. A RACI chart assigns each activity one accountable role (A), the roles that do the work (R), those consulted before a decision (C) and those informed after it (I).
 
-| Activity | Sponsor (CMO) | CMIO | CNIO | Architect | CISO | Privacy officer | EHR team | Data science |
-|---|---|---|---|---|---|---|---|---|
-| Define the clinical goal and success measure | A | R | C | C | I | I | I | C |
-| Choose the alert threshold and target volume | I | A | R | C | I | I | C | R |
-| Design the response workflow (who acts, how fast) | I | C | A | C | I | I | R | I |
-| Architecture and integration design | I | C | C | A/R | C | C | R | C |
-| Security review | I | I | I | R | A | C | C | I |
-| Decide permitted data use | I | C | I | C | C | A | I | C |
-| Local validation of the model | C | A | C | C | I | I | I | R |
-| Go-live decision | A | R | R | C | C | C | R | C |
+| Activity | Sponsor (CMO) | CMIO | CNIO | Architect | CISO | Privacy officer | Regulatory / legal | EHR team | Data science |
+|---|---|---|---|---|---|---|---|---|---|
+| Define the clinical goal and success measure | A | R | C | C | I | I | C | I | C |
+| Determine regulatory status (device or non-device CDS) | I | C | I | C | I | I | A/R | I | C |
+| Choose the alert threshold and target volume | I | A | R | C | I | I | C | C | R |
+| Design the response workflow (who acts, how fast) | I | C | A | C | I | I | I | R | I |
+| Architecture and integration design | I | C | C | A/R | C | C | I | R | C |
+| Security review | I | I | I | R | A | C | I | C | I |
+| Decide permitted data use | I | C | I | C | C | A/R | C | I | C |
+| Local validation of the model | C | A | C | C | I | I | C | I | R |
+| Go-live decision | A | R | R | C | C | C | C | R | C |
 
 What the chart exposes:
 
 - **The architect is accountable for one row.** Everything else is someone else's decision that you must make possible.
 - **Nursing owns the response workflow.** Alerts that fire to nurses without the CNIO's design work produce alarm fatigue (case 2 in the [failure-mode case studies](./05-failure-mode-case-studies.md)).
+- **Regulatory status comes before design.** FDA's January 2026 [clinical decision support guidance](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/clinical-decision-support-software) gives software that analyzes hourly pulse oximetry and heart rate to flag deterioration and alert a clinician as an example of a device function. Settle the status in writing before design starts ([FDA SaMD](../06-ai-ml/05-fda-samd.md)).
 - **Threshold and volume are a clinical decision** with an engineering consequence; see [real-time streaming analytics](../08-integration/04-realtime-streaming-analytics.md).
 - **No row has two A's.** If a row needs two, split the activity.
 
-The engagement plan follows from the chart and the grid: weekly working sessions with the CMIO, CNIO and EHR team; security and privacy at discovery and again with the design; the decision-support and AI governance committees booked two cycles ahead; the sponsor briefed monthly with one page.
+The engagement plan follows from the chart and the grid: weekly working sessions with the CMIO, CNIO and EHR team; security, privacy and regulatory counsel at discovery and again with the design; the decision-support and AI governance committees booked two cycles ahead; the sponsor briefed monthly with one page.
 
 ## One architecture, five translations
 

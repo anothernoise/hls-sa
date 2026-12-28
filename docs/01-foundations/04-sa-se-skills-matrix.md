@@ -1,6 +1,6 @@
 # The SA & SE skills matrix
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -35,10 +35,10 @@ The bootcamp's three strands (SA craft, HLS domain, platforms) expand into seven
 
 | Competency domain | SA | SE | Where in this book |
 | --- | --- | --- | --- |
-| **Architecture craft**: NFRs, trade-offs, C4 and ADRs, TCO | ●●● | ●● | [Part 1](./00-architecture-thinking.md) |
-| **HLS interoperability**: FHIR, HL7v2, DICOM, terminologies, OMOP | ●●● | ●●● | [Part 2](../02-interoperability/01-fhir.md) |
+| **Architecture craft**: NFRs, trade-offs, C4 and ADRs, TCO | ●●● | ●● | [Part 1](./00-architecture-thinking.md), [Part 9](../09-reference-architectures/00-overview.md) |
+| **HLS interoperability**: FHIR, HL7v2, DICOM, terminologies, OMOP | ●●● | ●●● | [Part 2](../02-interoperability/01-fhir.md), [Part 8](../08-integration/00-ehr-integration.md) |
 | **Compliance & security**: HIPAA, GxP, HITRUST, regional rules, threat modeling | ●●● | ●● | [Part 3](../03-compliance/00-hipaa.md) |
-| **Cloud & data platforms**: the clouds, Databricks, Snowflake, lakehouse | ●●● | ●●● | [Parts 4–5](../04-cloud-platforms/00-overview-capability-map.md) |
+| **Cloud & data platforms**: the clouds, Databricks, Snowflake, lakehouse, genomics | ●●● | ●●● | [Parts 4–5](../04-cloud-platforms/00-overview-capability-map.md), [Part 7](../07-genomics/00-sequencing-pipelines.md) |
 | **AI/ML in HLS**: clinical AI, governance, SaMD | ●● | ●● | [Part 6](../06-ai-ml/00-clinical-nlp.md) |
 | **Delivery & communication**: discovery, stakeholders, security review | ●●● | ●● | [Part 10](../10-sa-craft/00-discovery-requirements.md) |
 | **Hands-on build & demo**: IaC, code, proofs of concept, customer enablement | ●● | ●●● | The labs and exercises |

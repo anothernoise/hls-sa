@@ -1,6 +1,6 @@
 # Failure-mode case studies
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -41,7 +41,7 @@ flowchart LR
 
 **Root cause.** Alarm volume and specificity were never design metrics. Each device was tuned to miss nothing, and nobody owned the total.
 
-**What would have contained it.** Treat the false-alarm ratio and alerts per patient-day as primary requirements, as [real-time streaming analytics](../08-integration/04-realtime-streaming-analytics.md) does for sepsis alerts; tier severity and suppress what nobody acts on ([EHR usability](../08-integration/07-ehr-usability-documentation-burden.md)); require acknowledgement on the few alerts that remain ([LIS critical values](../08-integration/05-lis-architecture.md)). The same rule applies to your own on-call alerts: see [observability](./07-observability-for-clinical-platforms.md).
+**What would have contained it.** Treat the false-alarm ratio and alerts per patient-day as primary requirements, as [real-time streaming analytics](../08-integration/04-realtime-streaming-analytics.md) does for sepsis alerts; tier severity and suppress what nobody acts on ([EHR usability](../08-integration/07-ehr-usability-documentation-burden.md)); require acknowledgement on the few alerts that remain ([LIS critical values](../08-integration/05-lis-architecture.md)). The same rule applies to your own on-call alerts: see [observability](./07-observability-for-clinical-platforms.md). None of this removes the trade-off: every threshold or suppression rule can also hide a true event, so measure missed events as well as false alarms.
 
 ## 3. Look-alike heparin vials (Indianapolis 2006, Cedars-Sinai 2007)
 
@@ -49,7 +49,7 @@ flowchart LR
 
 **Root cause.** Two independent human checks (stocking and administration) were the only barrier, and both fail in the same direction when packaging looks alike. The second event followed a publicized first one, so a warning was not a control.
 
-**What would have contained it.** A machine check at each hand-off: barcode verification when the cabinet is stocked, and barcode medication administration at the bedside that compares the scanned product with the order. Removing concentrated heparin from unit stock removes the hazard altogether. For an architect the lesson is in [health system operations](../00-orientation/04-health-system-operations.md): design for the workflow as it runs at 3 a.m., and make the unsafe path impossible instead of labelled.
+**What would have contained it.** A machine check at each hand-off: barcode verification when the cabinet is stocked, and barcode medication administration at the bedside that compares the scanned product with the order. Removing concentrated heparin from unit stock removes the hazard altogether. A scan does not help when it is skipped or overridden, or when the barcode or its product mapping is wrong, so monitor scan compliance and overrides. For an architect the lesson is in [health system operations](../00-orientation/04-health-system-operations.md): design for the workflow as it runs at 3 a.m., and make the unsafe path impossible instead of labelled.
 
 ## 4. EHR go-live and pediatric medication safety (2016)
 
@@ -61,7 +61,7 @@ flowchart LR
 
 ## 5. Wrong-patient orders and wrong-patient records
 
-**What happened.** Adelman and colleagues measured wrong-patient orders at four hospitals with a "retract-and-reorder" marker: an order placed, quickly cancelled, then re-entered by the same clinician for a different patient. They estimated 5,246 orders placed on the wrong patient in one year. In a randomized trial covering more than 900,000 ordering sessions, an alert asking the clinician to verify identity cut the odds of such an event to 0.84, and making the clinician re-enter the patient's identifiers cut them to 0.60. Between organizations the problem is matching, not selection: a 2019 US Government Accountability Office report found that records are matched on demographics such as name and birth date, that inaccurate, incomplete or inconsistently formatted data makes matches fail or go wrong, and that a clinician can end up treating a patient from another person's record. GAO gave no national error rate, because none exists.
+**What happened.** Adelman and colleagues measured wrong-patient orders at four hospitals with a "retract-and-reorder" marker: an order placed, quickly cancelled, then re-entered by the same clinician for a different patient. They estimated 5,246 orders placed on the wrong patient in one year. In a randomized trial covering more than 900,000 ordering sessions, an alert asking the clinician to verify identity lowered the odds of such an event (odds ratio 0.84, or 16% lower odds), and making the clinician re-enter the patient's identifiers lowered them further (odds ratio 0.60, or 40% lower). Between organizations the problem is matching, not selection: a 2019 US Government Accountability Office report found that records are matched on demographics such as name and birth date, that inaccurate, incomplete or inconsistently formatted data makes matches fail or go wrong, and that a clinician can end up treating a patient from another person's record. GAO gave no national error rate, because none exists.
 
 **Root cause.** Identity is assumed at the moment of action. Inside one system the wrong chart is open; across systems, two people's demographics look alike and no one reviews the match before it is used.
 
@@ -81,7 +81,7 @@ flowchart LR
 
 **Root cause.** Two separate ones. At the vendor: a remote-access path without a second factor, and enough internal reach for one credential to become a full compromise. At every customer: a single route for claims and eligibility, with no tested alternative.
 
-**What would have contained it.** For the vendor, multi-factor authentication on every remote path and network segmentation, both of which the proposed HIPAA Security Rule update would make explicit ([HIPAA](../03-compliance/00-hipaa.md)). For the customer, the walk-through below.
+**What would have contained it.** For the vendor, multi-factor authentication on every remote path and network segmentation, both of which the proposed HIPAA Security Rule update would make explicit ([HIPAA](../03-compliance/00-hipaa.md)). For the customer, the walk-through below. Neither is complete: the vendor's controls would not have removed the customer's dependence on one route, since an outage can have other causes, and a second route helps only if it is tested and can carry the volume.
 
 ### Worked example: a dependency failure walk-through
 

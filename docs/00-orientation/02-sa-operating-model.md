@@ -1,6 +1,6 @@
 # The SA operating model
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -55,7 +55,7 @@ flowchart LR
 | **1. Discover** | Understand the problem, users, data, workflow, and constraints. Do not design yet | Problem statement, stakeholder map, data inventory | A stakeholder reads your one-paragraph problem statement and says "yes, that is it" |
 | **2. Frame** | Write measurable NFRs and name the forces in tension | NFR table, constraint list, open questions | Every NFR has a number and a way to test it |
 | **3. Design** | Produce at least two options, pick one | C4 context and container diagrams, ADRs | Each hard-to-reverse choice has an ADR with rejected options |
-| **4. Validate** | Review with security, privacy, and clinical owners; prototype the risky part; estimate cost | Review findings, spike result, cost model | Findings have owners; the riskiest assumption has been tested |
+| **4. Validate** | Review with security, privacy, clinical, regulatory, and AI governance owners; prototype the risky part; estimate cost | Review findings, spike result, cost model | Findings have owners; the riskiest assumption has been tested |
 | **5. Enable** | Hand off to engineering and stay available | Backlog seeded from the design, walkthrough, decision log | The team can explain the design without you in the room |
 | **6. Learn** | Watch it run; feed surprises back | Post-launch review, updated ADRs and NFRs | Measured values are compared with the NFR targets |
 
@@ -73,6 +73,8 @@ Validation is not one meeting. An HLS design usually passes several gates, each 
 | Security review | CISO's team | Threat model, data-flow and PHI table, control mapping | Always when PHI is involved |
 | Privacy review | Privacy officer | Purpose of use, minimum necessary, BAA list, risk-analysis input | PHI or other personal data |
 | Clinical safety and workflow | CMIO, nursing informatics | Workflow impact, alert behaviour, downtime procedure | Anything a clinician touches |
+| Regulatory status | Regulatory affairs or legal | Intended-use statement and a written device or non-device determination ([FDA SaMD](../06-ai-ml/05-fda-samd.md)) | Software that analyzes patient data or informs a diagnosis or treatment decision |
+| AI governance | AI governance committee or equivalent | Intended use, evaluation results, monitoring and retirement plan ([model governance](../06-ai-ml/04-mlops-governance.md)) | Any AI model that informs care or operations |
 | Quality / validation | QA (GxP) | Intended use, requirements traceability, validation plan | GxP-relevant systems ([GxP](../03-compliance/02-gxp-part11.md)) |
 | Research oversight | IRB | Protocol, consent, data use | Research on human subjects |
 | Change control | Change advisory board | Deployment plan, rollback, maintenance window | Production changes to clinical systems |
@@ -101,7 +103,7 @@ The targets are this example's; yours come from your stakeholders.
 
 **Design.** Two options: a vendor product embedded in the EHR, or a retrieval-based service on the organization's cloud reading through FHIR. One ADR records the choice, the rejected option, and the bad consequences ([clinical RAG](../06-ai-ml/02-rag-clinical.md) covers the pattern).
 
-**Validate.** Security reviews the PHI flow. The privacy officer confirms the BAA covers the model service. The CMIO's question, "what happens when it is wrong?", produces a requirement for source links and a feedback button. A two-week spike tests the riskiest assumption: that "new since last visit" can be computed reliably from the data. It cannot for scanned outside records, and that limit goes into the design as a stated exclusion.
+**Validate.** Security reviews the PHI flow. The privacy officer confirms the BAA covers the model service. The CMIO's question, "what happens when it is wrong?", produces a requirement for source links and a feedback button. Regulatory affairs records in writing whether the summary, as scoped, is a medical device. The AI governance committee sets the evaluation and monitoring the service must pass. A two-week spike tests the riskiest assumption: that "new since last visit" can be computed reliably from the data. It cannot for scanned outside records, and that limit goes into the design as a stated exclusion.
 
 **Enable.** The backlog is seeded from the container diagram. The SA walks the team through the ADRs and attends the first two sprint reviews.
 

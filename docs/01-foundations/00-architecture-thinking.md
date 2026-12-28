@@ -1,6 +1,6 @@
 # Architecture thinking
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -120,6 +120,8 @@ A digital-health startup wants a patient-facing API over PHI. The first draft of
 
 The values are this example's targets, chosen by its stakeholders. The discipline is that each row can be tested and each row can fail.
 
+The table condenses the six parts. Written out in full, the performance row reads: **source** a patient using the app; **stimulus** opens the medication list; **artifact** the patient-facing API and its data store; **environment** peak load, 200 requests per second; **response** the API returns the list; **response measure** p95 under 300 ms.
+
 **Step 2 — turn the availability target into minutes.** Availability targets are easier to argue about as allowed downtime. For a 30-day month (43,200 minutes):
 
 | Target | Allowed downtime per month | Arithmetic |
@@ -134,7 +136,7 @@ Components in series multiply. If the API depends on three services that each me
 **Step 3 — find the tension and decide.**
 
 - Tension: multi-region active-active would improve the availability row and break the cost and operability rows for a 3-person team.
-- Decision: single-region, multi-AZ, managed services, automated backups with a tested restore. Accept a longer outage if a whole region fails, in exchange for cost and operability.
+- Decision: single-region, multi-AZ, managed services, automated backups with a tested restore, plus immutable backup copies in a second region (same jurisdiction) and a separate account. Accept a longer outage if a whole region fails, in exchange for cost and operability: for that case the example targets an RPO of 24 hours and an RTO of 72 hours. The copies also cover a compromised account or ransomware; without them a region or account loss can mean unrecoverable PHI, against the Security Rule's contingency plan standard ([45 CFR 164.308(a)(7)](https://www.ecfr.gov/current/title-45/section-164.308)).
 - That sentence, *what you chose and what you traded*, is the architecture. It goes into an ADR.
 
 ## Failure modes

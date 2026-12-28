@@ -1,6 +1,6 @@
 # Observability for clinical platforms
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -39,7 +39,7 @@ Sampling a trace is a reasonable cost decision. Sampling the audit trail is a ga
 
 **OpenTelemetry** is the vendor-neutral API, SDK and collector for traces, metrics and logs. Instrument once and export to any backend, which is the telemetry form of the [portability](../04-cloud-platforms/08-portability-lock-in.md) argument. **W3C Trace Context** carries a trace identifier across service boundaries in the `traceparent` header, so a request that touches four services appears as one trace.
 
-One healthcare-specific gap: an HL7v2 message over MLLP has no header to carry trace context. Bridge it by recording the message control ID (MSH-10) as a span attribute where the message enters, and by logging the same ID in the interface engine. The control ID is not PHI, and it lets you join the engine's log to the trace.
+One healthcare-specific gap: an HL7v2 message over MLLP has no header to carry trace context. Bridge it by recording the message control ID (MSH-10) as a span attribute where the message enters, and by logging the same ID in the interface engine. The control ID lets you join the engine's log to the trace. It is usually safe, but the sender defines its content and can embed identifiers or timestamps, so check each sender's format. It also links a trace to a patient's message, so treat it as sensitive.
 
 ## PHI-safe telemetry
 
@@ -56,7 +56,16 @@ Telemetry leaks PHI by accident: a URL with a name in the query string, a debug 
 The OpenTelemetry Collector's redaction processor (in the contrib distribution) removes every attribute that is not on an allowed list and masks values that match blocked patterns:
 
 ```yaml
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317     # in a container; publish the port to localhost only
+      http:
+        endpoint: 0.0.0.0:4318
+
 processors:
+  batch:
   redaction:
     allow_all_keys: false          # fail closed
     allowed_keys:
@@ -72,15 +81,27 @@ processors:
       - "[0-9]{3}-[0-9]{2}-[0-9]{4}"   # US social security number shape
     summary: info                  # count redactions, do not list the keys
 
+exporters:
+  debug:                           # prints to the collector's log, for testing only
+    verbosity: detailed            # in production, use your backend's exporter
+
 service:
   pipelines:
     traces:
       receivers: [otlp]
       processors: [redaction, batch]
-      exporters: [otlp]
+      exporters: [debug]
+    metrics:
+      receivers: [otlp]
+      processors: [redaction, batch]
+      exporters: [debug]
+    logs:
+      receivers: [otlp]
+      processors: [redaction, batch]
+      exporters: [debug]
 ```
 
-Three cautions. As of December 2026 the processor is beta for traces and alpha for logs and metrics, so pin a version and test each upgrade. It covers attributes by default; log bodies and span names are processed only where you enable that, and free-text bodies are best not exported at all. And `http.route` is safe only if your framework reports the route template; the raw path contains the patient's ID. Before production, send representative telemetry through the pipeline with `summary: debug` and a debug exporter, and read the output.
+Three cautions. As of December 2026 the processor is beta for traces and alpha for logs and metrics, so pin a version and test each upgrade. It covers attributes by default; log bodies and span names are processed only where you enable that, and free-text bodies are best not exported at all. And `http.route` is safe only if your framework reports the route template; the raw path contains the patient's ID. Before production, send representative telemetry through the pipeline with `summary: debug` and the debug exporter, using synthetic data, and read the output.
 
 ## SLOs calibrated to clinical stakes
 
@@ -142,7 +163,7 @@ Send these to the privacy and security teams, not to the engineering on-call rot
 
 A self-contained exercise; a laptop is enough.
 
-1. Run the OpenTelemetry Collector contrib image with the configuration above and a debug exporter.
+1. Run the OpenTelemetry Collector contrib image with the configuration above, publishing its ports to `127.0.0.1` only.
 2. Send it a span carrying one allowed attribute, one unknown attribute (`patient.name`) and one allowed attribute whose value looks like a social security number. Confirm the unknown key is dropped and the value is masked.
 3. For a service with 5 million requests a month and a 99.95% SLO, compute the error budget in requests and the number of failures in one hour that equals a burn rate of 14.4.
 4. Write three interface alerts and two audit rules for a system you know, each with an owner.

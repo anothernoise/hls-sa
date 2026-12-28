@@ -1,6 +1,6 @@
 # How to use this book
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -42,7 +42,7 @@ The book is Module 0, ten parts, and an appendix: 102 chapters as of December 20
 | Deciding SA vs SE, or leveling yourself | [The SA & SE skills matrix](../01-foundations/04-sa-se-skills-matrix.md) | Follow the gaps it surfaces |
 | Here for a specific problem | The relevant part | Use the worked example below |
 
-**Time budget.** At about 30 minutes a chapter, reading all 102 chapters is about 51 hours, plus 1–3 hours for each lab or exercise and a multi-session capstone. That is a 10–12 week course at 7–8 hours a week, not a weekend. Most readers do not read everything. [Bootcamp format & labs](./03-bootcamp-format.md) has a week-by-week plan you can cut down.
+**Time budget.** At about 30 minutes a chapter, reading all 102 chapters is about 51 hours. Almost every chapter also has a **Lab** section; doing every one at 1–3 hours each would add roughly 100–300 hours. The 10–12 week course at 7–8 hours a week assumes much less: about one main hands-on item per part or week, plus a multi-session capstone. It is not a weekend, and most readers do not read everything. [Bootcamp format & labs](./03-bootcamp-format.md) has a week-by-week plan you can cut down.
 
 ## How chapters are structured
 
@@ -58,7 +58,7 @@ Every chapter follows the same order:
 | **Check yourself** | Questions answerable from the chapter text | If you cannot answer one, re-read that section |
 | **Further reading** | Primary sources | Open them when a decision depends on the detail |
 
-Acronyms and terms of art (HIPAA, FHIR, GxP, OMOP, HITRUST) are auto-linked to the [Glossary](../../GLOSSARY.md), each with a definition and a primary-source reference.
+Acronyms and terms of art (HIPAA, FHIR, GxP, OMOP, HITRUST) are auto-linked to the [Glossary](../../GLOSSARY.md), each with a definition, most with a primary-source reference.
 
 ### Reading dated facts
 

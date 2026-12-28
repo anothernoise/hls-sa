@@ -1,6 +1,6 @@
 # Bootcamp format & labs
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -60,7 +60,7 @@ Reading hours are chapters × 0.5. The lab column is the part's main hands-on wo
 | 12 | Part 10 + appendix | 9 | 4.5 h | Capstone |
 | | **Total** | **102** | **51 h** | |
 
-At 51 hours of reading plus roughly 2 hours of hands-on work in each of the 12 weeks and a multi-session capstone, plan on 7–8 hours a week. If you have less, cut parts, not labs: an experienced cloud architect can skim Part 4, and someone not touching genomics can skip Part 7.
+**What completion requires** is the hands-on column: the main item in each row on your track, ending with the capstone. The **Lab** sections of the other chapters are optional practice; doing all of them at 1–3 hours each would add roughly 100–300 hours. At 51 hours of reading plus roughly 2 hours of required hands-on work in each of the 12 weeks and a multi-session capstone, plan on 7–8 hours a week. If you have less, cut parts, not the required hands-on work: an experienced cloud architect can skim Part 4, and someone not touching genomics can skip Part 7.
 
 ## How the labs work
 
@@ -80,7 +80,7 @@ The [README](../../README.md) holds the current status table; if it disagrees wi
 | --- | --- | --- | --- |
 | FHIR interoperability | [`hls-fhir-interop`](https://github.com/anothernoise/hls-fhir-interop) | **Runnable**: a SMART on FHIR app (FastAPI, tests, Dockerfile). HL7v2 conversion is planned, not present | Parts 2, 8 |
 | RAG on GCP | [`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) | **Runnable**: a general-purpose RAG starter with offline mode, evaluation scaffolding, and Terraform. Its sample data is not clinical; the exercise is adapting it to a clinical corpus | Part 6 |
-| Variant store on AWS | [`hls-variant-store-aws`](https://github.com/anothernoise/hls-variant-store-aws) | **Runnable**: compares S3 Tables, Iceberg, Delta, and Hail designs joined to OMOP | Part 7 |
+| Variant store on AWS | [`hls-variant-store-aws`](https://github.com/anothernoise/hls-variant-store-aws) | **Runnable**: compares S3 Tables, Iceberg, Delta, and Hail designs joined to OMOP. The S3 Tables loader stops short of the Iceberg commit, which is left as a stub for you | Part 7 |
 | Synthetic clinical data | [`hls-synthea-data`](https://github.com/anothernoise/hls-synthea-data) | Scaffold — build-out planned | Data foundation |
 | RWD lakehouse (OMOP) | [`hls-lakehouse-rwd`](https://github.com/anothernoise/hls-lakehouse-rwd) | Scaffold — build-out planned | Part 5 |
 | Medical-imaging AI | [`hls-imaging-ai`](https://github.com/anothernoise/hls-imaging-ai) | Scaffold — build-out planned | Part 6 |
@@ -118,7 +118,7 @@ Score your capstone against the rubric first, then compare it with the [capstone
 
 ## Completing the bootcamp
 
-You have completed the bootcamp when you have lab evidence for the parts on your track and a capstone that holds up against the Part 10 rubric under someone else's questions. The book issues no certificate. What you leave with is the portfolio and the ability to defend it, which is what an SA interview or design review tests.
+You have completed the bootcamp when you have evidence for the required hands-on items on your track and a capstone that holds up against the Part 10 rubric under someone else's questions. The book issues no certificate. What you leave with is the portfolio and the ability to defend it, which is what an SA interview or design review tests.
 
 ## Failure modes
 

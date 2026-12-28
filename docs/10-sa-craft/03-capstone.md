@@ -1,6 +1,6 @@
 # Capstone project
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -54,7 +54,7 @@ Keep it to roughly ten pages plus diagrams. Length is not rewarded.
 2. **Jurisdiction and residency.** Where does each population's data live, and how do you prevent hidden cross-border hops through logs, backups, support access and model APIs?
 3. **Platform.** Which cloud or clouds, and where does on-premises or hybrid fit ([capability map](../04-cloud-platforms/00-overview-capability-map.md), [on-prem and hybrid](../04-cloud-platforms/06-on-prem-hybrid.md))? Check that every service you name exists, is generally available in the regions you need, and is covered by the provider's BAA on the day you submit.
 4. **Data and RWE.** How do you model the data ([OMOP](../05-data-platforms/01-omop-on-cloud.md)), and how do you enable a partnership without handing over identified data (tokenization, clean rooms)?
-5. **AI feature.** Pick one (clinical [RAG](../06-ai-ml/02-rag-clinical.md), an [agent](../06-ai-ml/03-agentic-ai.md), imaging or NLP). Keep PHI in-boundary, state how fresh its inputs must be, and say whether it is a medical device ([FDA SaMD](../06-ai-ml/05-fda-samd.md), [EU AI Act](../06-ai-ml/06-eu-ai-act.md)).
+5. **AI feature.** Pick one (clinical [RAG](../06-ai-ml/02-rag-clinical.md), an [agent](../06-ai-ml/03-agentic-ai.md), imaging or NLP). Keep PHI in-boundary, state how fresh its inputs must be, give the evaluation set, the acceptance threshold and the monitoring after launch, and say whether it is a medical device ([FDA SaMD](../06-ai-ml/05-fda-samd.md), [EU AI Act](../06-ai-ml/06-eu-ai-act.md)).
 6. **The architect's call.** Name your dominant quality attribute and the largest trade-off you made, and defend it.
 
 ## Rubric

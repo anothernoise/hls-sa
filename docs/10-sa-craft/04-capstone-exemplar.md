@@ -1,6 +1,6 @@
 # Capstone exemplar (worked example)
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -74,27 +74,35 @@ The summary service reads the patient's resources from the FHIR store when the c
 - **ADR-05: tokenized linkage for the RWE partnership**, not raw data transfer ([RWD and RWE](../05-data-platforms/02-rwd-rwe.md)). *Trade-off:* match-rate tuning, against a much smaller contractual and breach surface.
 - **ADR-06: the summary's intended use is to restate the record, not to recommend.** See section 4.
 
+**Evaluating the summary** (design question 5; the thresholds are this example's):
+
+- **Evaluation set.** About 200 de-identified charts from the pilot hospital, weighted toward long and complex ones, with the problems, medications and allergies that must appear marked by clinicians.
+- **Acceptance threshold.** Every statement cites a resource; at least 98% of sampled statements are supported by the cited resource; no active allergy or medication is missing. The set is rerun before any model, prompt or retrieval change ships.
+- **Monitoring after launch.** A weekly clinician review of a sample, the rate of dismissals and corrections (NFR-05), and a named owner who can switch the summary off.
+
 ## 4. Compliance mapping
 
 | Control | Regime | How |
 | --- | --- | --- |
 | Region-pinned storage, logs, backups and inference | Contracts; GDPR transfer rules; Canadian provincial expectations | ADR-01, ADR-03; organization policy blocks resource creation outside the allowed regions |
-| Lawful basis in Germany | GDPR Article 9 | Care: Article 9(2)(h). RWE secondary use: explicit consent, recorded per patient ([consent architecture](../03-compliance/09-consent-management-architecture.md)) |
+| Lawful basis in Germany | GDPR Articles 6 and 9 | Each purpose needs an Article 6 lawful basis **and** an Article 9(2) condition. Care: 6(1)(b) or (f) with 9(2)(h). RWE secondary use: consent under 6(1)(a) and explicit consent under 9(2)(a), recorded per patient ([consent architecture](../03-compliance/09-consent-management-architecture.md)). Counsel confirms who is controller for each. The European Health Data Space is a planning driver: its secondary-use rules start for most data categories in March 2029 |
+| Cloud processing of German health data | § 393 SGB V (providers, statutory health and care insurers, and their processors) | Processing in an allowed location (Germany, the EU, or an equivalent or adequate country) by a body with a German establishment; a current C5 Type 2 attestation or accepted equivalent; the customer-side criteria in the report implemented. Before the pilot, check that Google's report covers the services used, and settle with counsel whether MedBridge needs its own attestation |
+| Canadian privacy and health privacy | PIPEDA or provincial law; provincial health-privacy laws such as Ontario's PHIPA | Roles (custodian or its agent) and consent terms set in hospital contracts; breach reporting procedure; residency by ADR-01 |
 | Business associate agreements | HIPAA | Cloud provider only; no model vendor (ADR-03) |
-| De-identified, tokenized sharing | HIPAA de-identification; GDPR | ADR-05; expert determination before the first release ([de-identification](../03-compliance/04-deidentification-consent.md)) |
+| De-identified, tokenized sharing | HIPAA de-identification; GDPR | ADR-05; expert determination before the first US release ([de-identification](../03-compliance/04-deidentification-consent.md)). Under GDPR, tokenized data is pseudonymised and still personal data, so the Article 6 and 9 basis still applies |
 | Audit logging and review | HIPAA §164.312(b), §164.308(a)(1)(ii)(D) | FHIR AuditEvent per access, write-once regional storage, weekly review ([security review](./02-security-review.md)) |
 | AI transparency | No ONC duty; hospital contracts; EU AI Act | See below |
 
-**Is the chart summary a medical device?** The brief requires an answer. In the US, software for clinicians is outside the device definition only if it meets all four clinical decision support criteria ([FDA SaMD](../06-ai-ml/05-fda-samd.md)):
+**Is the chart summary a medical device?** The brief requires an answer. In the US, decision support for clinicians is outside the device definition only if it meets all four clinical decision support criteria ([FDA SaMD](../06-ai-ml/05-fda-samd.md)):
 
 | Criterion | Chart summary as scoped in FR-04 |
 | --- | --- |
-| 1. No analysis of images or signals | Met: text and coded data only |
+| 1. No analysis of images or signals | Met: text, reports and discrete results; no images, waveforms or continuous-monitor streams |
 | 2. Displays or analyses medical information | Met |
-| 3. Supports or recommends to a clinician | The summary restates; it does not recommend (ADR-06) |
-| 4. Clinician can independently review the basis | Designed for: every statement links to its source resource (NFR-05), and the use is not time-critical |
+| 3. Supports or recommends to a clinician | Met: FDA lists patient data reports and summaries here, and the summary gives no specific diagnostic or treatment output or directive (ADR-06) |
+| 4. Clinician can independently review the basis | Designed for: every statement links to its source resource (NFR-05), the labelling describes the inputs, method and validation, and the use is not time-critical |
 
-The position MedBridge takes is that a cited restatement of the record, with no diagnostic or treatment suggestion, is not a device function. That position is fragile: the first feature request for "suggested next steps" changes criterion 3, and a generative model whose reasoning cannot be inspected makes criterion 4 hard to meet. So the intended-use statement is written down, product changes are checked against it, and regulatory counsel signs the determination. For the German pilot the same question is asked under the EU Medical Device Regulation. If the answer there is "device", the EU AI Act treats the feature as high-risk, with obligations from 2 August 2028 ([EU AI Act](../06-ai-ml/06-eu-ai-act.md)); if not, the Act's transparency and AI-literacy duties may still apply.
+The position MedBridge takes is that a cited summary of the record, with no specific diagnostic or treatment output or directive, is not a device function. A later "suggested next steps" feature would not by itself break it: FDA's January 2026 guidance lists follow-up or next-step options for the clinician to consider under criterion 3. A directive, an alert or other time-critical output, or output whose basis the clinician cannot check would break it. The last is the weak point, because a generative model's reasoning cannot be inspected, so criterion 4 rests on every statement being checkable against its source. The intended-use statement is therefore written down, product changes are checked against it, and regulatory counsel signs the determination. Counsel asks the same question for Canada under Health Canada's rules for software as a medical device, and for the German pilot under the EU Medical Device Regulation. If the EU answer is a device that needs a notified body (class IIa or higher under Rule 11), the EU AI Act treats the feature as high-risk under Article 6(1), with obligations from 2 August 2028; a self-declared class I device is not high-risk by that route ([EU AI Act](../06-ai-ml/06-eu-ai-act.md)). Outside the high-risk tier, the Act's transparency and AI-literacy duties may still apply.
 
 **AI transparency after HTI-5.** An earlier version of this exemplar planned to emit the "source attributes" that ONC's HTI-1 rule required of certified health IT. The HTI-5 final rule (effective 28 December 2026) removed those requirements, and MedBridge is not a certified EHR developer in any case. The model card stays, because partner hospitals' AI governance committees ask for one by contract ([MLOps governance](../06-ai-ml/04-mlops-governance.md), [regulated AI artifacts](../06-ai-ml/07-regulated-ai-artifacts.md)).
 
@@ -116,7 +124,7 @@ The figures are **planning assumptions for a fictional pilot, not vendor prices*
 | VPN and data transfer | Hospital connections | 200 |
 | **Cloud total** | | **about 5,200** |
 
-That is under the NFR-07 ceiling. Two warnings belong in the brief to the CFO. First, the GPU line triples when Canada and Germany need in-region inference, because NFR-02 forbids sharing the US node. Second, the cloud bill is the smaller part of the cost. Not in the table: about 1.5 engineers to run three stacks and an on-call rota, each hospital's EHR interface fees, terminology licences, the de-identification expert determination, penetration testing, and the clinical evaluation of the summary. See [trade-offs and TCO](../01-foundations/03-tradeoffs-tco.md).
+That is under the NFR-07 ceiling. Two warnings belong in the brief to the CFO. First, the GPU line triples when Canada and Germany need in-region inference, because NFR-02 forbids sharing the US node. Second, the cloud bill is the smaller part of the cost. Not in the table: about 1.5 engineers to run three stacks and an on-call rota, each hospital's EHR interface fees, terminology licences, the de-identification expert determination, penetration testing, any C5 audit the German pilot requires, and the clinical evaluation of the summary. See [trade-offs and TCO](../01-foundations/03-tradeoffs-tco.md).
 
 ## 6. Security review pack (excerpt)
 
@@ -171,7 +179,7 @@ Use this exemplar as review practice:
 ## Check yourself
 
 1. Why does the summary service read the FHIR store instead of the lakehouse, and which NFR forces that?
-2. Which of the four CDS criteria does the device position depend on most, and which product change would break it?
+2. Which of the four CDS criteria is hardest to hold for a generated summary, and which would break the position: a list of next-step options to consider, or an urgent deterioration alert?
 3. Why did the exemplar drop the HTI-1 "source attributes" control, and why does it keep a model card?
 4. Which cost line grows fastest when the Canadian and German populations go live, and why?
 5. Where does the six-year log retention in NFR-04 come from?
@@ -183,3 +191,4 @@ Use this exemplar as review practice:
 - [Cloud Healthcare API regions](https://docs.cloud.google.com/healthcare-api/docs/regions) — re-check before copying ADR-02
 - [HTI-5 final rule](https://www.federalregister.gov/documents/2026/10/28/2026-21943/health-data-technology-and-interoperability-onc-deregulatory-actions-to-unleash-prosperity) · 45 CFR [164.312](https://www.ecfr.gov/current/title-45/section-164.312) and [164.316](https://www.ecfr.gov/current/title-45/section-164.316)
 - FDA, [Clinical Decision Support Software guidance](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/clinical-decision-support-software) (January 2026)
+- [§ 393 SGB V, cloud processing in the German health system](https://www.gesetze-im-internet.de/sgb_5/__393.html) (in German)

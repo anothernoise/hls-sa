@@ -1,6 +1,6 @@
 # Trade-offs, TCO & cost
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -95,12 +95,13 @@ The first two lines reproduce AWS's own 1 TB example on the pricing page (\$194.
 | --- | --- | --- |
 | Operations rise to 1 M per day | 30,000,000 − 2,520,000 = 27,480,000 = 2,748 × \$0.048 | \$131.90 |
 | Operations rise to 10 M per day | 300,000,000 − 2,520,000 = 297,480,000 = 29,748 × \$0.048 | \$1,427.90 |
+| 10 M per day, every traffic-driven line scaled (about 67 ×) | Queries \$1,427.90 + API Gateway 100 M × \$1.00 per million = \$100 + Lambda \$373.33 + log ingestion 3,333 GB × \$0.50 = \$1,666.67 + log storage \$100 | \$3,667.90 for these lines, up from \$43.10 |
 | Storage grows to 5 TB | (5,120 − 10) × \$0.37 | \$1,890.70 |
 | Storage grows to 10 TB | (10,240 − 10) × \$0.37 | \$3,785.10 |
 | Full 1 TB re-export every month | 1,024 × \$0.19 | \$194.56 |
 | Logs kept six years in CloudWatch | 72 months × 50 GB = 3,600 GB × \$0.03 | \$108.00 per month by year six |
 
-Reading: a sixty-seven-fold increase in traffic (150,000 to 10 M operations a day) adds about \$1,400 a month; a ten-fold increase in stored data adds about \$3,400. **Storage and the number of environments drive this bill; request volume does not.** At very high request rates the practical limit is the service quota and throttling, not price. Check the quotas before you promise a throughput NFR ([AWS chapter](../04-cloud-platforms/01-aws.md) sizes a load against them).
+Reading: a sixty-seven-fold increase in traffic (150,000 to 10 M operations a day) adds about \$1,400 a month on HealthLake's query meter, but about \$3,600 once API Gateway, Lambda and above all log ingestion scale with it. A ten-fold increase in stored data adds about \$3,400. **At this example's traffic, storage and the number of environments drive the bill; at much higher traffic, log volume becomes a driver too,** so decide what you log. At very high request rates, also check the service quotas and throttling. Check the quotas before you promise a throughput NFR ([AWS chapter](../04-cloud-platforms/01-aws.md) sizes a load against them).
 
 **Caveats to state in the estimate.**
 
@@ -154,9 +155,9 @@ Architectural trade-offs are not "good vs. bad". They are "which cost are you wi
 
 ### Managed vs. self-hosted: compute the break-even
 
-Take the HealthLake-specific lines from the example: three data-store floors (\$583.20), storage (\$375.18 + \$3.70), queries (\$9.50), and export (\$19.00) = \$990.58 per month, or **\$11,887 per year**. Against the \$194,257 engineer-year, that is 6.1%, roughly **three weeks of one engineer**. Self-hosting a FHIR server (for example HAPI FHIR on Kubernetes with a managed PostgreSQL) wins on cost only if *all* of it — servers, database, upgrades, patching, backups, on-call — costs less than three engineer-weeks a year more than the managed option. At this scale it will not.
+Take the HealthLake-specific lines from the example: three data-store floors (\$583.20), storage (\$375.18 + \$3.70), queries (\$9.50), and export (\$19.00) = \$990.58 per month, or **\$11,887 per year**. Against the \$194,257 engineer-year, that is 6.1%, roughly **three weeks of one engineer**. Self-hosting a FHIR server (for example HAPI FHIR on Kubernetes with a managed PostgreSQL) wins on cost only if servers, database, upgrades, patching, backups and added on-call *together* cost less than about three engineer-weeks a year. At this scale they will not.
 
-Now rerun at 10 TB: \$583.20 + \$3,785.10 + \$3.70 + \$9.50 + \$19.00 = \$4,400.50 per month, about **\$52,806 per year**, or 27% of an engineer-year. The answer is no longer obvious, and it is worth pricing the self-hosted infrastructure properly. The break-even moves with **stored volume**, not request volume. Cost is also not the only axis: a compliance constraint, a required FHIR feature, or a data-residency rule can decide the question before the arithmetic does (see [portability & lock-in](../04-cloud-platforms/08-portability-lock-in.md)).
+Now rerun at 10 TB: \$583.20 + \$3,785.10 + \$3.70 + \$9.50 + \$19.00 = \$4,400.50 per month, about **\$52,806 per year**, or 27% of an engineer-year. The answer is no longer obvious, and it is worth pricing the self-hosted infrastructure properly. The break-even moves mainly with **stored volume**; request volume matters only far above this example's traffic. Cost is also not the only axis: a compliance constraint, a required FHIR feature, or a data-residency rule can decide the question before the arithmetic does (see [portability & lock-in](../04-cloud-platforms/08-portability-lock-in.md)).
 
 ### Multi-region vs. single-region
 

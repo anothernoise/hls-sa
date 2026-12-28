@@ -1,6 +1,6 @@
 # Event-driven & real-time architecture on modern infra
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -92,7 +92,7 @@ The client creates this on an R4 server (adapted from the IG's admission example
   "channel": {
     "extension": [
       { "url": "http://hl7.org/fhir/uv/subscriptions-backport/StructureDefinition/backport-heartbeat-period",
-        "valueUnsignedInt": 86400 },
+        "valueUnsignedInt": 300 },
       { "url": "http://hl7.org/fhir/uv/subscriptions-backport/StructureDefinition/backport-timeout",
         "valueUnsignedInt": 60 } ],
     "type": "rest-hook",
@@ -105,6 +105,10 @@ The client creates this on an R4 server (adapted from the IG's admission example
   }
 }
 ```
+
+The heartbeat period is how long a dead feed can go unnoticed. The example asks for 300
+seconds; choose minutes, not a day, for an operational feed such as admissions, and alert after
+two missed heartbeats.
 
 The server first sends a **handshake** notification to prove the endpoint works, then moves the
 subscription to `active`. Every notification is a Bundle of type `history` (in R5 itself the
@@ -138,6 +142,15 @@ including R4 servers that implement the backport. Check the CapabilityStatement 
 vendor's documentation for supported topics; support in production EHRs is still narrow, so
 keep [HL7v2](../02-interoperability/00-hl7v2.md) feeds or polling as the planned fallback.
 
+**Native change events.** Managed FHIR services often publish their own change events, which on
+those stores may be the practical source. Azure Health Data Services can send
+[FHIR created, updated and deleted events](https://learn.microsoft.com/en-us/azure/healthcare-apis/events/events-overview)
+to Azure Event Grid once events are turned on. A Google Cloud Healthcare API FHIR store can
+[publish changes to Pub/Sub](https://docs.cloud.google.com/healthcare-api/docs/fhir-pubsub),
+as a resource name or the full resource (imports from Cloud Storage do not notify). These are
+vendor interfaces, not FHIR Subscriptions, so plan the same gap detection and recovery and keep
+the mapping behind your own event envelope.
+
 ## Kafka, Kinesis, and Event Hubs: wiring for HLS volume
 
 The three managed-stream services converge on the same design once you're past "which vendor":
@@ -151,8 +164,9 @@ The three managed-stream services converge on the same design once you're past "
   never blocks another, and each scales its own instance count to its own load.
 - **At-least-once + idempotent consumers, not exactly-once, as the default.** Exactly-once
   semantics (Kafka transactions) exist but add real complexity; an idempotent consumer (dedupe on
-  a natural key, e.g. `messageControlId` + patient) is usually simpler and suffices — consistent
-  with the idempotency guidance already established.
+  the source's identity for the event: for HL7v2, sending application and facility plus the
+  message control id in MSH-10, which is unique only within a sender) is usually simpler and
+  suffices, consistent with the idempotency guidance already established.
 - **Cross-cloud equivalents** — Kafka (self-managed, MSK, or Confluent Cloud), Kinesis (AWS-native),
   Event Hubs (Azure-native, Kafka-protocol-compatible). Pick one, but keep the event *schema* and
   consumer logic portable — the same [cloud portability](../04-cloud-platforms/08-portability-lock-in.md)
@@ -192,11 +206,17 @@ directly.
 As topic count and consumer count grow, an unmanaged payload schema is where things quietly break:
 a producer adds a field, renames one, or changes a type, and every consumer parsing that shape
 breaks independently, discovered only when each one fails. A **schema registry** (Confluent Schema
-Registry, AWS Glue Schema Registry) enforces a versioned contract (Avro, Protobuf, or JSON Schema)
-at write time — an incompatible change is rejected before it ever reaches a consumer. This is the
-event-stream analogue of the [data contract](../05-data-platforms/03-governance-contracts.md)
-discipline already established for pipelines: same idea, enforced at the bus instead of the
-warehouse boundary.
+Registry, AWS Glue Schema Registry) holds versioned schemas (Avro, Protobuf, or JSON Schema) and
+rejects an incompatible new version when it is registered. That alone does not stop bad data: a
+client that bypasses the registry can still write anything to the broker. Enforcement needs a
+compatibility mode set on each schema, producers that use registry-aware serializers (with
+automatic schema registration off in production), write access limited to those producers and,
+optionally, broker-side validation. Confluent's
+[Schema ID Validation](https://docs.confluent.io/platform/current/schema-registry/schema-validation.html)
+is off by default and checks only that a message carries a registered schema ID, not that the
+payload conforms. This is the event-stream analogue of the
+[data contract](../05-data-platforms/03-governance-contracts.md) discipline already established
+for pipelines.
 
 ## Stream processing for derived, current-state views
 

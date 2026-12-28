@@ -1,6 +1,6 @@
 # EHR migration & data conversion
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -42,8 +42,8 @@ decks suggest.
 - On data migration the review found no two sites using the same approach and very little
   empirical evidence at all.
 
-The honest summary: catastrophe is not the norm, a temporary rise in errors and a
-productivity dip measured in months are, and nobody has published a validated recipe for
+The honest summary: catastrophe is not the norm, a temporary rise in reported safety events
+and a productivity dip measured in months are, and nobody has published a validated recipe for
 conversion. Plan for months of recovery, not weeks.
 
 ## Big-bang vs phased cutover
@@ -83,6 +83,7 @@ decision with an architect in the room.
 | Lab results, vitals, documents, images | Load a defined look-back period as results or as documents; the rest stays in the archive | Volume is high and the value of old discrete data falls with age |
 | Future appointments, open referrals, standing orders | Automated load or rebuilt by scheduling and clinic staff before cutover | Needed on the first morning |
 | Active inpatient orders and medication administration | Re-entered by clinicians and pharmacists during the cutover window, then verified | In-flight state is too risky to convert blindly |
+| Revenue cycle: open accounts receivable, claims in flight, unposted charges, authorizations | Commonly not converted: balances are worked down in legacy billing to an agreed run-out date; charges are posted before cutover or entered in the new system; authorizations for scheduled services are loaded or re-keyed | Cash flow depends on it, and legacy billing has to stay live, staffed and funded until run-out ends |
 | Everything else | Read-only archive, reachable from the new chart | Retention and access duties continue |
 
 ## The migration pipeline
@@ -144,8 +145,28 @@ WHERE l.patient_id IS NULL OR t.patient_id IS NULL;
 
 Three things make it useful. A legacy medication with no RxNorm mapping has a null code, never
 joins, and so surfaces as `missing_in_target` instead of vanishing. An inner join to the
-crosswalk would hide patients who failed identity matching, so count those separately. And
-`unexpected_in_target` rows usually mean two legacy patients were merged into one. Run the
+crosswalk would hide patients who failed identity matching, so count those separately. And an
+`unexpected_in_target` row means the load holds a fact that the keyed legacy data does not: a
+mapping or load defect, or a record filed under a different patient than the crosswalk says.
+
+The query cannot see a merge made by identity matching. If the crosswalk maps two MRNs to one
+target patient, both sides are keyed through that mapping, agree with each other and return no
+rows. Check the crosswalk itself:
+
+```sql
+SELECT x.target_patient_id,
+       COUNT(DISTINCT x.legacy_mrn) AS legacy_mrns,
+       COUNT(DISTINCT p.birth_date) AS birth_dates,
+       COUNT(DISTINCT p.sex)        AS sexes
+FROM conversion.patient_crosswalk AS x
+JOIN legacy_extract.patient AS p ON p.legacy_mrn = x.legacy_mrn
+GROUP BY x.target_patient_id
+HAVING COUNT(DISTINCT x.legacy_mrn) > 1;
+```
+
+Review every row, including intended merges of duplicate records. More than one birth date or
+sex is a strong sign of an overlay, but agreement does not clear a pair, so compare names,
+addresses and other identifiers too. Run the
 same pattern for allergies, problems and immunizations, then give clinicians a sample of
 charts to review side by side, weighted toward complex patients (transplant, oncology,
 anticoagulation, pediatrics), because automated checks cannot see a dose that was mapped to
@@ -202,6 +223,9 @@ extraction have been exercised.
 - **Interfaces and decision support.** Order sets, alerts and interface mappings are rebuilt,
   not converted. One study in the review saw drug-interaction alert volume rise sixfold after
   transition until the alerts were tailored.
+- **Revenue disruption.** Unposted charges, missing authorizations and rejected claims delay
+  cash. Reconcile charges daily after go-live, and compare claim rejections and days in
+  receivables with the pre-cutover baseline.
 - **Reporting continuity.** Quality measures and registries that span the cutover need a
   [data platform](../05-data-platforms/00-lakehouse-vs-warehouse.md) that joins old and new
   data, or trend lines break at go-live.
@@ -212,10 +236,12 @@ No lab repository covers migration. A self-contained exercise:
 
 1. Take any two CSV extracts of a medication list keyed by patient (for example two exports of
    [Synthea](https://github.com/synthetichealth/synthea) data), delete some rows from one, null
-   some codes, and merge two patients.
-2. Load both into DuckDB or SQLite and adapt the reconciliation query above.
-3. Confirm each injected defect appears under the expected `problem` value, then write the
-   go/no-go threshold you would defend for each.
+   some codes, and build a crosswalk that maps two different patients to one target
+   identifier.
+2. Load them into DuckDB or SQLite and adapt both queries above.
+3. Confirm that each deleted or unmapped row appears under the expected `problem` value and
+   that the merge is caught only by the crosswalk check, then write the go/no-go threshold you
+   would defend for each.
 
 ## Design guidance
 
@@ -230,6 +256,9 @@ No lab repository covers migration. A self-contained exercise:
    forgotten.
 6. **Plan for months of reduced throughput**, with reduced schedules and extra support, and
    measure recovery instead of assuming it.
+7. **Make readiness an exit criterion.** Train by role on your own build close to go-live, and
+   confirm before the first shift that users can log in and find their order sets, templates
+   and patient lists.
 
 ## Check yourself
 

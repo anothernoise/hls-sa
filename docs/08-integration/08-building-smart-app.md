@@ -1,6 +1,6 @@
 # Building a SMART on FHIR app: end-to-end
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -78,7 +78,8 @@ no more than five minutes after it is issued.
   (the EHR's FHIR base URL) and `launch` (an opaque handle for this launch and its context).
   Check `iss` against an allow-list of FHIR endpoints you have registered with before doing
   anything else; otherwise a forged link can point your app, and a user's credentials flow, at
-  a server you do not know. Keep the `launch` value: you must send it back unchanged in the
+  a server you do not know. Compare the whole normalized URL for exact equality (code below),
+  never by string prefix. Keep the `launch` value: you must send it back unchanged in the
   authorization request, together with the `launch` scope.
 - **Standalone launch.** There is no `launch` value. The user starts in your app and picks
   their provider; you request `launch/patient` so the EHR asks them to choose (or confirms) a
@@ -87,6 +88,29 @@ no more than five minutes after it is issued.
   `authorization_endpoint` and `token_endpoint` from it. Never hard-code them. The same
   document lists `capabilities` (for example `launch-ehr`, `client-public`, `permission-v2`)
   and `code_challenge_methods_supported`, which tells you what this server can actually do.
+
+The issuer check, run before discovery:
+
+```python
+from urllib.parse import urlsplit
+
+def normalize(url):
+    p = urlsplit(url)
+    return (p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"))
+
+TRUSTED = {normalize("https://ehr.example.org/fhir")}   # one entry per registered FHIR base
+
+def is_trusted_iss(iss):
+    p = urlsplit(iss)
+    if p.scheme.lower() != "https" or p.query or p.fragment:
+        return False
+    return normalize(iss) in TRUSTED
+```
+
+A prefix test such as `iss.startswith("https://ehr.example.org")` also accepts
+`https://ehr.example.org.attacker.example/fhir`. Your app would then run discovery against the
+attacker and send the authorization code, the PKCE verifier and any client secret to the
+attacker's token endpoint.
 
 ## 4. Authorization, then token
 
@@ -122,7 +146,7 @@ GET {authorization_endpoint}?
 - `aud` is the FHIR base URL the token will be used against (the same value as `iss` in an EHR
   launch). It stops a genuine token being leaked to a counterfeit resource server.
 - A refresh token is issued only if you ask: `online_access` (usable while the user stays
-  online, EHR launch) or `offline_access` (long-lived). The server decides whether to grant it.
+  online) or `offline_access` (long-lived). The server decides whether to grant it.
 
 The EHR redirects back with `code` and `state`. Exchange the code with a form-encoded POST:
 
@@ -139,8 +163,41 @@ client_id=my-app
 
 `client_id` in the body is for public apps only. A confidential app omits it and authenticates
 instead: with `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer`
-and a signed `client_assertion`, or with an HTTP Basic header. The response carries the launch
-context next to the token:
+and a signed `client_assertion`, or with an HTTP Basic header.
+
+The `client_assertion` is a JWT signed with your private key. Its header and claims:
+
+```json
+{ "alg": "RS384", "kid": "app-key-1", "typ": "JWT" }
+```
+
+```json
+{
+  "iss": "my-app",
+  "sub": "my-app",
+  "aud": "https://ehr.example.org/oauth2/token",
+  "jti": "9f1c2b7e-4a8d-4f0e-9a51-2f6d3c1b8e44",
+  "exp": 1798380300
+}
+```
+
+`iss` and `sub` are both your `client_id`, `aud` is the token endpoint URL from discovery,
+`exp` is at most five minutes ahead, and `jti` is new for every JWT so the server can reject
+replays. `kid` selects the public key in your registered key set. A backend service sends the
+same kind of assertion with no user, code or redirect:
+
+```
+POST {token_endpoint}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials&
+scope=system%2FObservation.rs&
+client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&
+client_assertion={signed_jwt}
+```
+
+For the launched app, the response to the code exchange carries the launch context next to the
+token:
 
 ```json
 {
@@ -157,6 +214,15 @@ context next to the token:
 Read `scope` every time. It is what was **granted**, and it can be narrower than what you
 requested. `patient` (and `encounter`, when granted) is your context; do not take a patient id
 from a URL or from user input.
+
+**Validate the `id_token` before you use it.** You asked for `openid fhirUser`, so the response
+identifies the user. Take the expected issuer from the `issuer` field of the SMART
+configuration, not from the token alone, and fetch `{issuer}/.well-known/openid-configuration`
+for its `jwks_uri`. Verify the signature, then check that `iss` equals that issuer, `aud`
+contains your `client_id` and `exp` is in the future. Only then read the `fhirUser` claim: the
+URL of the FHIR resource for the signed-in person (for example a `Practitioner`), absolute or
+relative to the FHIR base URL. `fhirUser` is who is using the app; `patient` is whose record is
+in context.
 
 ## 5. Call the FHIR API
 
@@ -215,11 +281,18 @@ public [SMART App Launcher](https://launch.smarthealthit.org/) sandbox with synt
 with no registration and no cloud account. The rest of that repository (the HL7v2 converter and
 sample data) is not built yet.
 
+The sandbox encodes launch options in the URL path, so the lab cannot list one exact `iss`; it
+needs an exact scheme and host with the path matched on a segment boundary. A production app
+should use the exact comparison from step 3. If your copy of `is_trusted_iss` is a plain
+`startswith` test, fix it before reusing any of the code.
+
 1. Run it (`uv run uvicorn app.main:app --port 8000`) and complete a standalone launch.
 2. In the launcher, set the app's launch URL to `http://localhost:8000/launch` and do an EHR
    launch. Compare the two authorization requests in your browser's network tab.
 3. Break it on purpose: change one character of the redirect URI, then drop the `launch`
    scope, and match each failure to the table above.
+4. Add a unit test that passes `https://launch.smarthealthit.org.attacker.example/fhir` to
+   `is_trusted_iss` and expects refusal. Make it pass.
 
 ## Design guidance
 

@@ -1,6 +1,6 @@
 # EHR usability & clinical documentation burden
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -106,8 +106,13 @@ improvements in burnout measures. Physicians reported occasional clinically sign
 inaccuracies, most often omissions and pronoun errors, and one mild patient-safety event. A
 pre-post survey study across six health systems (Olson et al., *JAMA Network Open*, 2025; 263
 clinicians) found burnout falling from 51.9% to 38.8% after 30 days of use, without a control
-group. The honest summary: a real but modest time saving that varies by product, a larger
-effect on how the work feels, and a non-zero error rate.
+group. A difference-in-differences cohort study at five academic health systems (Rotenstein et
+al., *JAMA*, 2026; 8,581 ambulatory clinicians, 1,809 of them adopters; not randomized) found,
+per 8 scheduled patient hours, 13.4 fewer minutes of total EHR time and 16.0 fewer minutes of
+documentation time, plus 0.49 more visits a week and no significant change in work outside
+scheduled hours. The honest summary: a real but modest time saving that varies by product and
+by how much it is used, no assurance that after-hours work falls, a larger effect on how the
+work feels, and a non-zero error rate.
 
 **Design controls that follow.**
 
@@ -153,9 +158,9 @@ auto-imported data to what changed, and reviewing template sprawl as part of gov
 
 The [alert-fatigue](./04-realtime-streaming-analytics.md) discipline applies to
 documentation-adjacent decision support too. In one EHR transition study, drug-interaction
-alert volume rose sixfold at go-live and fell by half once alerts were tailored, with
-acceptance rates of only 7.5 to 13% (see [EHR migration](./03-ehr-migration.md) for the
-review). Tier alerts by severity, remove those that are never acted on, and treat override
+alert volume rose sixfold at go-live and fell by half once alerts were tailored. Across two
+studies in the same review, alert acceptance after go-live was only 7.5 to 13% (see
+[EHR migration](./03-ehr-migration.md) for the review). Tier alerts by severity, remove those that are never acted on, and treat override
 rate as a design measure. CDS Hooks has a feedback endpoint that reports accepted and
 overridden cards, which gives you the data without a custom build.
 
@@ -204,5 +209,6 @@ No lab repository covers this chapter. A self-contained exercise:
 - Sinsky et al., [Allocation of physician time in ambulatory practice](https://www.acpjournals.org/doi/10.7326/M16-0961), *Ann Intern Med* 2016
 - Sinsky et al., [Metrics for assessing physician activity using EHR log data](https://pmc.ncbi.nlm.nih.gov/articles/PMC7075531/), *JAMIA* 2020
 - Lukac et al., *NEJM AI* 2025, summarized by [UCLA Health](https://www.uclahealth.org/news/release/ucla-study-finds-ai-scribes-may-reduce-documentation-time) · Olson et al., [Use of ambient AI scribes to reduce administrative burden and professional burnout](https://pubmed.ncbi.nlm.nih.gov/41037268/), *JAMA Netw Open* 2025
+- Rotenstein et al., [Changes in clinician time expenditure and visit quantity with adoption of AI-powered scribes](https://doi.org/10.1001/jama.2026.2253), *JAMA* 2026
 - AMA, [CPT evaluation and management revisions](https://www.ama-assn.org/practice-management/cpt/cpt-evaluation-and-management)
 - [Real-time streaming clinical analytics](./04-realtime-streaming-analytics.md) · [Regulated AI artifacts](../06-ai-ml/07-regulated-ai-artifacts.md)

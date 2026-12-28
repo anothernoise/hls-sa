@@ -1,6 +1,6 @@
 # Real-time streaming clinical analytics
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -77,10 +77,17 @@ A deterioration alert competes for attention with every other alarm on the unit.
 alerts are false, clinicians learn to dismiss them, and the true ones are dismissed with them.
 The published record is sobering:
 
-- **External validation of the Epic Sepsis Model** (Wong et al., *JAMA Internal Medicine*
-  2021; 38,455 hospitalizations at one academic system, sepsis in 7%): area under the curve
+- **External validation of the Epic Sepsis Model, version 1** (Wong et al., *JAMA Internal
+  Medicine* 2021; 38,455 hospitalizations at one academic system, sepsis in 7%): area under the curve
   0.63, sensitivity 33%, specificity 83%, positive predictive value 12% at the threshold
   studied.
+- **Version 2 is a different model.** In 2022 Epic revised it: it now
+  [recommends training on local data](https://www.statnews.com/2022/10/03/epic-sepsis-algorithm-revamp-training/),
+  changed its sepsis-onset definition and relies less on antibiotic orders. A prospective
+  validation at four health systems (Wong et al., *JAMA Network Open*, 2026; 227,091 inpatient
+  encounters) found encounter-level AUROC of 0.82 to 0.92, against 0.65 to 0.84 for version 1,
+  but positive predictive value of only 0.13 to 0.26 at a threshold giving 60% sensitivity,
+  with wide variation between sites. Ask which version a hospital runs.
 - **Earlier home-grown systems** did no better. Duke's first system sometimes alarmed up to
   100 times a day for one patient; a system at the Hospital of the University of Pennsylvania
   was switched off in 2017 after it failed to improve outcomes, partly because it flagged
@@ -89,13 +96,17 @@ The published record is sobering:
   prospective cohort across five hospitals with 590,736 patients monitored. Among 6,877
   sepsis patients flagged before antibiotics, those whose alert was confirmed by a clinician
   within three hours had lower adjusted in-hospital mortality (relative reduction 18.7%). It
-  is observational, not randomized, and several authors hold interests in the vendor.
+  is observational, not randomized, and several authors hold interests in the vendor. That
+  company, Bayesian Health, received an FDA clearance for a sepsis flagging device in 2026
+  (see the regulatory note).
 - **Retrospective studies report much better numbers.** SepsisAI (Gupta et al., *PLOS Digital
   Health* 2024) reports a 3.18% false-alarm ratio and a median four-hour lead time, but on the
   PhysioNet 2019 challenge dataset, not in a deployed system. Treat such figures as an upper
   bound until a prospective evaluation exists.
 
 ### Worked example: what the Wong numbers mean on a ward
+
+These are the 2021 results for version 1 of the Epic model; the arithmetic is the point.
 
 | Quantity | Value | Source or arithmetic |
 | --- | --- | --- |
@@ -127,12 +138,18 @@ WINDOW_HOURS, WARNINGS_NEEDED, THRESHOLD = 5, 3, 0.5
 def make_alerter():
     recent = deque()                     # (event_time, is_warning) for one patient
     def on_score(event_time, score):
+        if recent and event_time <= recent[-1][0]:
+            raise ValueError("late or duplicate score: handle it explicitly")
         recent.append((event_time, score >= THRESHOLD))
-        while (event_time - recent[0][0]).total_seconds() > WINDOW_HOURS * 3600:
+        while (event_time - recent[0][0]).total_seconds() >= WINDOW_HOURS * 3600:
             recent.popleft()
         return sum(flag for _, flag in recent) >= WARNINGS_NEEDED
     return on_score
 ```
+
+With hourly scores the window holds five of them. The code requires scores in event-time
+order; late or corrected charting is normal, so decide whether to re-run the window from the
+stored scores instead of rejecting them.
 
 The trade-off is explicit: persistence buys specificity with lead time. Add a lock-out after
 an alert fires (so one episode produces one alert), suppression for patients already on a
@@ -167,7 +184,7 @@ sepsis pathway, and an explicit state for "no recent data", which is different f
 - **Silent failure.** If scoring stops, the absence of alerts looks like a quiet shift. Monitor
   score freshness per unit and tell clinicians when the system is down.
 - **Drift.** Case mix, lab methods and charting practice change; the Wong study is what an
-  unmonitored gap between vendor claims and local performance looks like. See
+  unmonitored gap between vendor claims and local performance looked like. See
   [MLOps and model governance](../06-ai-ml/04-mlops-governance.md).
 
 ## Regulatory note
@@ -175,7 +192,13 @@ sepsis pathway, and an explicit state for "no recent data", which is different f
 Software that predicts sepsis or deterioration for an individual patient and drives a clinical
 action is likely a medical device. In April 2024 the FDA granted De Novo classification
 (DEN230036, Class II) to Prenosis's Sepsis ImmunoScore, widely reported as the first
-authorization of an AI-based sepsis tool, which creates a predicate for later products. Whether a hospital's own
+authorization of an AI-based sepsis tool, which creates a predicate for later products. On
+30 April 2026 the FDA cleared Bayesian Health's Sepsis Flagging Device under 510(k)
+[K250680](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfPMN/pmn.cfm?ID=K250680)
+(product code SAK), with ImmunoScore as the predicate. Its summary describes continuously
+monitoring software that analyzes EHR data to aid early detection or risk prediction of sepsis
+within 24 hours, whether or not sepsis is already suspected. Continuous EHR-based scoring is
+therefore now a cleared device category in practice, not only a research design. Whether a hospital's own
 model or an EHR vendor's embedded score falls under device regulation depends on the FDA's
 clinical-decision-support guidance; work through [FDA SaMD](../06-ai-ml/05-fda-samd.md) before
 assuming either answer, and build versioned data, reproducible training and monitored
@@ -212,9 +235,10 @@ No lab repository covers this chapter. A self-contained exercise with public dat
 ## Further reading
 
 - Wong et al., [External validation of a widely implemented proprietary sepsis prediction model](https://pmc.ncbi.nlm.nih.gov/articles/PMC8218233/), *JAMA Intern Med* 2021
+- Wong et al., [Multicenter prospective validation of an updated proprietary sepsis prediction model](https://jamanetwork.com/journals/jamanetworkopen/fullarticle/2845595), *JAMA Netw Open* 2026
 - Adams et al., [Prospective, multi-site study of patient outcomes after implementation of the TREWS early warning system](https://doi.org/10.1038/s41591-022-01894-0), *Nat Med* 2022
 - Gupta et al., [SepsisAI](https://journals.plos.org/digitalhealth/article?id=10.1371%2Fjournal.pdig.0000569), *PLOS Digit Health* 2024 (retrospective)
 - IEEE Spectrum, [Hospitals roll out AI systems to keep patients from dying of sepsis](https://spectrum.ieee.org/hospitals-roll-out-ai-systems-to-keep-patients-from-dying-of-sepsis) (2018)
 - IHE [Devices domain](https://www.ihe.net/ihe_domains/devices/) · [Device Enterprise Communication](https://wiki.ihe.net/index.php/Device_Enterprise_Communication)
-- FDA [De Novo decision summary DEN230036](https://www.accessdata.fda.gov/cdrh_docs/pdf23/DEN230036.pdf)
+- FDA [De Novo decision summary DEN230036](https://www.accessdata.fda.gov/cdrh_docs/pdf23/DEN230036.pdf) · [510(k) K250680 summary](https://www.accessdata.fda.gov/cdrh_docs/pdf25/K250680.pdf)
 - [Failure-mode case studies](../10-sa-craft/05-failure-mode-case-studies.md) · [EHR usability & documentation burden](./07-ehr-usability-documentation-burden.md)

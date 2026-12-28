@@ -1,6 +1,6 @@
 # Health Information Exchange (HIE) architecture
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -135,6 +135,7 @@ work.
 | Regional or state HIE | Unaffiliated organizations in one geography | ADT notifications, document query, sometimes a central repository |
 | National frameworks | Networks and vendors nationwide | Carequality (framework), CommonWell (network), eHealth Exchange (network) |
 | [TEFCA](../02-interoperability/16-uscdi-tefca-labs.md) | A federally recognized network of networks | Exchange between Qualified Health Information Networks (QHINs) under the Common Agreement |
+| CMS Aligned Networks | Networks that voluntarily pledge to meet CMS's Interoperability Framework | FHIR APIs, patient-app access, encounter notifications by FHIR Subscription |
 
 **TEFCA** is governed by a Common Agreement and a QHIN Technical Framework, operated by a
 Recognized Coordinating Entity (The Sequoia Project) under ONC. An organization joins as a
@@ -149,9 +150,13 @@ once, so check the current documents.
 
 As of December 2026 the coordinating entity lists **11 designated QHINs**: CommonWell,
 eClinicalWorks (PrismaNet), eHealth Exchange, Epic Nexus, Health Gorilla, Kno2, KONZA,
-MedAllies, Netsmart, Oracle Health Information Network and Surescripts. ONC reports more than
-71,000 connected sites and 464 million documents exchanged by the end of 2025, up from about
-10 million before 2025. Epic reported in June 2025 that more than 1,000 hospitals and 22,000
+MedAllies, Netsmart, Oracle Health Information Network and Surescripts. HHS
+[announced](https://www.hhs.gov/press-room/onc-strengthens-tefca-one-billion-health-records-exchanged.html)
+more than 1 billion health records exchanged in June 2026, up from about 10 million before
+2025. In December 2026 ONC
+[reported](https://healthit.gov/blog/tefca/hospital-participation-in-the-trusted-exchange-framework-and-common-agreement-grows/)
+nearly 25,000 connected organizations and more than 2 billion documents exchanged. The
+Department of Veterans Affairs and the Department of War joined in November 2026. Epic reported in June 2025 that more than 1,000 hospitals and 22,000
 clinics using its software were live through Epic Nexus.
 
 Two corrections to common shorthand. **Carequality is not a QHIN.** It remains a separate
@@ -159,6 +164,16 @@ interoperability framework, still carries a large volume of document exchange, a
 it will align its policies with TEFCA. **CommonWell and eHealth Exchange are both**: networks
 in their own right and designated QHINs. A regional HIE reaches TEFCA by being a participant
 of a QHIN, not by being one.
+
+**CMS Aligned Networks** are the other route you will be asked about. They belong to the CMS
+Health Tech Ecosystem, announced in July 2025. A network volunteers to meet the
+[CMS Interoperability Framework](https://www.cms.gov/initiatives/health-technology-ecosystem/overview/interoperability-framework),
+whose criteria include FHIR APIs on US Core and USCDI v3 or later, and, from 4 July 2026,
+appointment and encounter notifications by FHIR Subscription where law permits. It is a pledge
+against criteria, not a regulation or a replacement for TEFCA's Common Agreement. ONC
+[wrote in December 2025](https://healthit.gov/blog/insights-updates/the-tide-and-the-speedboats-tefca-and-cms-aligned-networks/)
+that every designated QHIN had also pledged. Ask a network which criteria work in production
+today, not only which it has pledged.
 
 ## Governance: the trust framework behind the technology
 

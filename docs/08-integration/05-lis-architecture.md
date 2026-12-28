@@ -1,6 +1,6 @@
 # Laboratory Information System (LIS) architecture
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -85,8 +85,9 @@ A result is only reusable if each part is coded with the right system (see
 MSH|^~\&|LIS|GENLAB|EHR|GENHOSP|20261221091500||ORU^R01^ORU_R01|LAB000123|P|2.5.1
 PID|1||123456^^^GENHOSP^MR||DOE^JANE^Q||19650412|F
 ORC|RE|ORD7788^EHR|ACC2026-004512^LIS
-OBR|1|ORD7788^EHR|ACC2026-004512^LIS|2823-3^Potassium [Moles/volume] in Serum or Plasma^LN|||20261221084000
-OBX|1|NM|2823-3^Potassium [Moles/volume] in Serum or Plasma^LN||2.4|mmol/L^mmol/L^UCUM|3.5-5.1|LL|||F|||20261221084000
+OBR|1|ORD7788^EHR|ACC2026-004512^LIS|2823-3^Potassium [Moles/volume] in Serum or Plasma^LN|||20261221084000|||||||||||||||20261221091500|||F
+OBX|1|NM|2823-3^Potassium [Moles/volume] in Serum or Plasma^LN||2.4|mmol/L^mmol/L^UCUM|3.5-5.1|LL|||F|||20261221084000|||||||||GENLAB Clinical Laboratory^^^^^CLIA&2.16.840.1.113883.4.7&ISO^XX^^^00D0000000|100 Main Street^^Springfield^NY^12345|1112223333^LEE^ALEX^^^^^^NPI
+SPM|1|^ACC2026-004512&LIS||119364003^Serum specimen^SCT|||||||||||||20261221084000
 ```
 
 Reading the OBX segment: OBX-2 `NM` says the value is numeric; OBX-3 carries the LOINC code;
@@ -94,7 +95,10 @@ OBX-5 the value; OBX-6 the unit, with UCUM named as the coding system; OBX-7 the
 range (set by the performing lab, illustrative here); OBX-8 the abnormal flag, where `LL`
 means below the lower panic limit; OBX-11 `F` means final; OBX-14 is when the observation was
 made, which for a lab test is the specimen collection time, not the time the message was sent
-(MSH-7). OBR-2 and OBR-3 carry the placer and filler order numbers.
+(MSH-7). OBX-23 to OBX-25 give the performing laboratory's name, address and medical director
+(the values here are invented). `SPM` describes the specimen: its type in SPM-4 and collection
+time in SPM-17. OBR-2 and OBR-3 carry the placer and filler order numbers, OBR-22 the report
+time and OBR-25 the status of the report as a whole (`F`, final).
 
 The same result in FHIR:
 
@@ -109,6 +113,10 @@ The same result in FHIR:
     "display": "Potassium [Moles/volume] in Serum or Plasma" }] },
   "subject": { "reference": "Patient/123456" },
   "effectiveDateTime": "2026-12-21T08:40:00-05:00",
+  "issued": "2026-12-21T09:15:00-05:00",
+  "performer": [{ "reference": "Organization/genlab",
+    "display": "GENLAB Clinical Laboratory" }],
+  "specimen": { "reference": "Specimen/ACC2026-004512" },
   "valueQuantity": { "value": 2.4, "unit": "mmol/L",
     "system": "http://unitsofmeasure.org", "code": "mmol/L" },
   "interpretation": [{ "coding": [{
@@ -119,6 +127,8 @@ The same result in FHIR:
     "high": { "value": 5.1, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" } }]
 }
 ```
+
+The referenced `Organization` must carry the laboratory's address and the `Specimen` its type.
 
 Two mapping traps sit in this example. Many LIS installations still send a local test code and
 a free-text unit; the mapping to LOINC and UCUM has to be built and maintained per lab, and
@@ -138,6 +148,18 @@ appends instead of replacing shows two potassium values for one specimen.
 
 Budget interface work **per instrument family**. Replacing an analyzer is a new integration,
 with validation, unless the middleware already has a driver for that model.
+
+## Reference-lab send-outs
+
+Tests the lab does not run go to a reference laboratory, often over a separate order and result
+interface between the two systems. CLIA has specific duties for this (42 CFR 493.1291(i)): the
+referring lab must not revise results or information directly related to their interpretation,
+must retain or be able to produce an exact duplicate of each testing lab's report, and must tell
+the ordering person the name and address of each laboratory location that performed a test. So
+the inbound mapping has to keep interpretive text intact and carry the reference lab as
+performer through to the EHR. For the structure of result messages, start from the HL7 v2.5.1
+[Laboratory Results Interface (LRI)](https://lhncbc.nlm.nih.gov/LHC-publications/pubs/HL7Version251ImplementationGuideLabResultsInterfaceLRIRelease1STURelease4.html)
+implementation guide.
 
 ## Compliance: CLIA, CAP and what they demand of the system
 

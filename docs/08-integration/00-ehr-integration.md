@@ -1,6 +1,6 @@
 # EHR integration
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -64,8 +64,8 @@ runs through it, and the integration team that owns it is the team you will work
 What goes wrong at this layer is operational, not conceptual: a downstream system is slow and
 queues back up; a replay delivers duplicates to a consumer that is not idempotent; messages
 arrive out of order (a result before its order, an update before the admission); a "standard"
-field carries a local code after an upgrade. Design consumers to be idempotent on the message
-control id (MSH-10), to tolerate reordering, and to alert on queue depth and age.
+field carries a local code after an upgrade. Design consumers to be idempotent on the sending
+system plus the message control id (MSH-3, MSH-4 and MSH-10), to tolerate reordering, and to alert on queue depth and age.
 
 ## Vendor surfaces
 
@@ -87,11 +87,11 @@ control id (MSH-10), to tolerate reordering, and to alert on queue depth and age
 - **All of them** still emit HL7v2 for downstream feeds. You will usually use both the API and
   the messaging.
 
-**Do not assume where the EHR runs.** A 2023 KLAS report counted six Epic customers with full
-production in a public cloud and 97 in Epic's own private cloud, with the rest mostly
-on-premises. The public clouds it named were Azure and AWS, with Google Cloud rarely
-considered. Ask the customer; do not pick a cloud for your integration on the assumption that
-the EHR is next door.
+**Do not assume where the EHR runs.** KLAS's *Epic in the Public Cloud 2024* (data collected
+May to August 2024) found around 30 North American organizations live with Epic workloads in a
+public cloud, all on AWS or Azure; of the 18 it interviewed, 10 ran full production there. Ask
+the customer; do not pick a cloud for your integration on the assumption that the EHR is next
+door.
 
 ## Worked example: a CDS Hooks exchange
 
@@ -154,7 +154,7 @@ Things the example shows that matter in design:
 | You need to | Use | Not |
 | --- | --- | --- |
 | React to an admission within seconds | HL7v2 ADT through the engine | Polling the FHIR API |
-| Load a nightly population dataset | Bulk `$export`, or a reporting-database extract | Paging through per-patient FHIR searches |
+| Load a nightly population dataset | A reporting-database extract for a large population; Bulk `$export` for a defined cohort within vendor limits | Paging through per-patient FHIR searches |
 | Show a clinician something inside the chart | SMART launch | A separate web app and a second login |
 | Interrupt or advise at ordering time | CDS Hooks | A dashboard nobody opens |
 | Write a note or order back | The vendor's supported write API or an inbound HL7v2 interface | Direct database writes |
@@ -172,6 +172,14 @@ Things the example shows that matter in design:
   that run against the customer's non-production environment after each upgrade.
 - **Rate limits and off-hours windows.** Bulk extracts and heavy searches compete with
   clinical load; agree schedules and throttles with the customer's team.
+- **Bulk export is not a warehouse feed.** Epic supports group-level export only, so the health
+  system has to build and maintain each cohort. SMART Health IT's
+  [field notes](https://good-neighbor.smarthealthit.org/tips/) report that Epic recommends no
+  more than 1,000 patients per export and by default allows one export per group and client
+  every 24 hours. Oracle Health allows groups of up to 20,000 patients and
+  [recommends 10,000 or fewer](https://docs.oracle.com/en/industries/health/millennium-platform-apis/mfbda/api-bulk-export.html).
+  Check the current limits, and expect large populations to come from reporting-database
+  extracts.
 
 ## Lab
 
@@ -207,5 +215,5 @@ self-contained exercise for this chapter:
 - [Epic on FHIR](https://fhir.epic.com/) · [open.epic](https://open.epic.com/) · [Oracle Health Millennium Platform APIs](https://docs.oracle.com/en/industries/health/millennium-platform-apis/)
 - [CDS Hooks specification](https://cds-hooks.hl7.org/) · [SMART App Launch](https://hl7.org/fhir/smart-app-launch/) · [Bulk Data Access IG](https://hl7.org/fhir/uv/bulkdata/)
 - [NextGen on the Mirth Connect licence change](https://www.nextgen.com/blog/industry-news/a-new-era-for-mirth-connect-by-nextgen-healthcare) · [Open Integration Engine](https://github.com/OpenIntegrationEngine/engine)
-- KLAS, [Approaches to moving Epic in the cloud 2023](https://klasresearch.com/report/approaches-to-moving-epic-in-the-cloud-2023-which-public-cloud-providers-are-early-movers-considering/3124)
+- KLAS, [Epic in the Public Cloud 2024](https://klasresearch.com/report/epic-in-the-public-cloud-2024-are-aws-and-microsoft-azure-meeting-the-expectations-of-early-adopters/3575)
 - [HIE architecture](./06-hie-architecture.md) · [API management](./02-api-management.md)

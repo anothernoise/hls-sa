@@ -1,6 +1,6 @@
 # API management
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -142,8 +142,13 @@ Do not assume the cloud FHIR service is its own authorization server. As of Dece
   FHIR was retired on 30 September 2026.
 - **AWS HealthLake** supports SMART v1 and v2 on a data store created as SMART-enabled, using a
   third-party authorization server and a token-validation Lambda function that you supply.
+- **Google Cloud Healthcare API** enforces SMART scopes but does not issue tokens. You run an
+  external authorization server, and a proxy (Google publishes one, SMARTProxy) passes the
+  granted scopes and patient context to the API in `X-Authorization-*` headers. Its
+  [documentation](https://docs.cloud.google.com/healthcare-api/docs/smart-on-fhir) describes
+  SMART App Launch 1.1.0 and support for the standalone launch sequence.
 
-Either way the pieces in the diagram exist; the question is only which of them you run.
+In each case the pieces in the diagram exist; the question is only which of them you run.
 
 ## Designing for three audiences
 

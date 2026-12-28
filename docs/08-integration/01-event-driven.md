@@ -1,6 +1,6 @@
 # Event-driven patterns
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -8,7 +8,7 @@ After this chapter you will be able to:
 
 - Explain why event-driven architecture fits clinical and operational workflows, and where it does not.
 - Choose between a queue, a topic, a FHIR Subscription and a stream for a given need.
-- Design an event envelope that keeps PHI out of the bus where possible.
+- Design an event envelope that limits the PHI carried on the bus.
 - Build consumers that survive duplicates, reordering, poison messages and replay.
 
 ## Why events in HLS
@@ -58,8 +58,14 @@ publishes a list of [HIPAA](../03-compliance/00-hipaa.md)-eligible services (see
   ID on an SQS FIFO queue (messages in one group are processed one at a time, in order), an
   ordering key in Pub/Sub, a session ID in Service Bus, a partition key in Kafka.
 - **Ordering by arrival is still not ordering by event time.** A corrected result or a
-  back-dated transfer arrives after the event it amends. Carry the event time and a version
-  from the source, and let the consumer discard anything older than what it already applied.
+  back-dated transfer arrives after the event it amends. Carry the event time and a version,
+  and let the consumer discard anything older than what it already applied. HL7v2 ADT has no
+  standard per-encounter version number, so someone has to define one. An interface engine can
+  assign an increasing sequence per patient as it receives messages, which is only as good as
+  the arrival order from that source. Or you can order on the time the source recorded the
+  change (EVN-2), so that a back-dated correction recorded later still wins; ordering on when
+  the event occurred (EVN-6) would discard it. Timestamps can tie, so test what your source
+  really sends.
 - **Dead-letter queues.** A message that fails repeatedly moves aside so it stops blocking
   others (in SQS, after the configured `maxReceiveCount`). Never drop a clinical message
   silently: alert on dead-letter depth, keep the failure reason, and redrive after the fix.
@@ -103,12 +109,16 @@ Design choices worth copying:
   MSH-10), not a fresh UUID minted on each publish. A resend then carries the same `id`, which
   is what makes de-duplication possible. CloudEvents defines `source` plus `id` as the
   identity of an event.
-- **The payload is references, not PHI.** Consumers that need the encounter fetch it from the
-  FHIR server under their own authorization. A misrouted or over-shared subscription then
-  leaks identifiers, not a chart. The price is a read per event and a dependency on the source
+- **The payload is references, which minimises PHI but does not remove it.** A patient
+  identifier, an encounter identifier, the fact of an admission and its time are still PHI, so
+  the bus stays in HIPAA scope. Consumers that need the encounter fetch it from the FHIR
+  server under their own authorization. A misrouted or over-shared subscription then leaks
+  identifiers and the fact of the event, not a chart. The price is a read per event and a dependency on the source
   being up; high-volume analytics consumers may justify a full payload on a tightly restricted
   topic.
 - **The partition or group key is the patient**, so admit, transfer and discharge stay in order.
+- **`sourceVersion` is a sequence the interface engine assigns per patient** in this example
+  (see the ordering note above).
 
 The consumer records what it has processed in the same transaction as its effect:
 
@@ -120,15 +130,20 @@ VALUES ('urn:genhosp:interface-engine:adt', 'GENHOSP-ADT-MSG00001', CURRENT_TIME
 ON CONFLICT (source, event_id) DO NOTHING;
 
 -- Run the next statement only if the insert above affected one row.
-UPDATE encounter_state
-SET    status = 'admitted', source_version = 3
-WHERE  encounter_id = 'enc-88271' AND source_version < 3;
+INSERT INTO encounter_state (encounter_id, status, source_version)
+VALUES ('enc-88271', 'admitted', 3)
+ON CONFLICT (encounter_id) DO UPDATE
+SET    status = excluded.status, source_version = excluded.source_version
+WHERE  encounter_state.source_version < excluded.source_version;
 
 COMMIT;
 ```
 
-A duplicate delivery inserts nothing and is acknowledged. A stale event (version 2 arriving
-after version 3) updates nothing. Do not rely on broker-side de-duplication alone: an SQS FIFO
+The second statement is an upsert for a reason. A new admission has no `encounter_state` row
+yet: a plain `UPDATE` would change nothing while the event was still recorded as processed, so
+every redelivery would be discarded and the admission silently lost. A duplicate delivery
+inserts nothing and is acknowledged. A stale event (version 2 arriving after version 3) updates
+nothing. Do not rely on broker-side de-duplication alone: an SQS FIFO
 queue, for example, suppresses repeats of a deduplication ID only inside a five-minute window,
 and an interface replay the next morning is far outside it.
 

@@ -1,6 +1,6 @@
 # Cloud portability & avoiding lock-in
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -18,8 +18,8 @@ Having read the [AWS](./01-aws.md), [GCP](./02-gcp.md), [Azure](./03-azure.md), 
 Three developments make this a live question in 2026:
 
 - **Workloads are moving in both directions.** Foundry's 2026 Cloud Computing Study, as reported by CIO.com in November 2026, found that 66% of IT decision-makers had moved or planned to move some workloads out of public cloud, while 74% said their organisations had accelerated cloud migration in the previous year. Respondents cited security, cost, performance and sovereignty as reasons. Read these as survey responses about "some workloads", not as evidence of a general exit.
-- **Regulators have targeted switching costs.** The EU Data Act has applied since 12 September 2025; from 12 January 2027 cloud providers may not charge customers for switching, including data egress charges for the switch. In the UK, the Competition and Markets Authority's cloud market investigation published its final decision on 31 July 2025, analysed egress fees and other switching barriers, and recommended that the CMA consider designating AWS and Microsoft with strategic market status; check the case page for what followed.
-- **Vendors withdraw services.** The [capability map](./00-overview-capability-map.md) lists ten health-specific cloud services or features that were retired, deprecated or closed to new customers between January 2025 and December 2026. For an HLS architect this, more than price, is the practical reason to care about portability: the vendor may leave you before you leave the vendor.
+- **Regulators have targeted switching costs.** The EU Data Act has applied since 12 September 2025; from 12 January 2027 cloud providers may not charge customers for switching, including data egress charges for the switch. In the UK, the Competition and Markets Authority's cloud market investigation published its final decision on 31 July 2025, analysed egress fees and other switching barriers, and recommended that the CMA consider designating AWS and Microsoft with strategic market status. What followed, [announced on 31 March 2026](https://www.gov.uk/government/news/cma-announces-package-of-actions-on-business-software-and-cloud-services), was not a cloud designation: AWS and Microsoft committed to voluntary steps on egress fees and interoperability, which the CMA keeps under review, and the CMA opened an investigation into Microsoft's business software instead. In that case it [proposed designating Microsoft on 16 October 2026](https://www.gov.uk/government/consultations/proposed-decision-sms-investigation-into-microsofts-business-software-ecosystem), with a final decision due by 13 February 2027.
+- **Vendors withdraw services.** The [capability map](./00-overview-capability-map.md) lists eleven health-specific cloud services or features that were retired, deprecated or closed to new customers between January 2025 and December 2026. For an HLS architect this, more than price, is the practical reason to care about portability: the vendor may leave you before you leave the vendor.
 
 An HLS SA should be able to answer "what would it cost us to leave this platform, and how long would it take?" for any major design decision.
 
@@ -87,7 +87,7 @@ A provider runs a clinical analytics platform on one cloud: a managed FHIR store
 
 Summing the labour: 180 + 30 person-days is 210 days, or 42 person-weeks; the other four labour items add 18 person-weeks; total about 60 person-weeks, a little over a person-year, plus three months of duplicate run cost. Three things follow:
 
-1. **Egress is not the main cost.** AWS and Google Cloud both run programmes that waive data-transfer charges for customers leaving, and the EU Data Act removes switching charges from January 2027. People and parallel running dominate.
+1. **Egress is not the main cost.** AWS, Google Cloud and Microsoft Azure all run programmes that waive data-transfer charges for customers leaving, and the EU Data Act removes switching charges from January 2027. Read the conditions first: [Azure's](https://azure.microsoft.com/en-us/pricing/details/data-transfers/), for example, is claimed through a support request and was announced in March 2024 with [a 60-day transfer window and cancellation of all the account's subscriptions](https://www.itpro.com/cloud/cloud-computing/microsoft-scraps-egress-fees-for-azure-was-its-hand-forced-by-google-and-aws). People and parallel running dominate.
 2. **The estimate is sensitive to one line.** Transformation jobs are 180 of 210 days in the first sum. Keeping that code in portable SQL with tests is the cheapest lock-in reduction available.
 3. **The number is useful even if you never leave.** It goes in the platform ADR (see [C4 and ADRs](../01-foundations/02-c4-and-adrs.md)) as a risk disclosure and is a factual basis for renewal negotiations.
 

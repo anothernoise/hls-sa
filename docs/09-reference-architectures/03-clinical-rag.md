@@ -1,6 +1,6 @@
 # Clinical RAG
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -61,7 +61,7 @@ sequenceDiagram
     O-->>U: Not found in approved sources
   else passages found
     O->>M: Question plus numbered passages
-    M-->>O: Draft with citation ids
+    M-->>O: Claims, each with citation ids
     O->>O: Verify citations and support
     O-->>U: Answer with sources, or refusal
   end
@@ -85,21 +85,41 @@ Each chunk carries what filtering and audit need:
 }
 ```
 
-Before display, code checks every sentence. This version checks that citations exist, were retrieved, belong to the right patient and are current. It does **not** check that the passage supports the sentence; that needs a second model call or a person.
+Splitting free text into sentences to find uncited ones fails open (a sentence starting with a digit, a lowercase drug name or a bullet slips through), so do not do it. Require structured output, one single-sentence claim per object with its own citation ids, and render the answer only from those objects. Code blocks anything that does not fit. This version checks that citations exist, were retrieved, belong to the right patient and are current. It does **not** check that the passage supports the claim; that needs a second model call or a person. An empty claim list displays as "not found".
 
 ```python
+import json
 import re
 
+# Fails closed: "e.g. " or "i.v. " is also rejected, so tell the model to avoid them
+SECOND_SENTENCE = re.compile(r"[.!?](\s+\S|[A-Za-z])")
+
 def check_citations(answer: str, passages: dict[str, dict], patient: str) -> list[str]:
-    """Return reasons to block an answer; an empty list means it may be shown."""
-    if answer.strip() == "NOT_FOUND":
-        return []
+    """Return reasons to block an answer; an empty list means it may be shown.
+
+    Expected: {"claims": [{"text": "one sentence", "cites": ["c31"]}]}
+    """
+    try:
+        data = json.loads(answer)
+    except json.JSONDecodeError:
+        return ["not valid JSON"]
+    if not (isinstance(data, dict) and set(data) == {"claims"}
+            and isinstance(data["claims"], list)):
+        return ["wrong shape"]
     problems = []
-    for sentence in re.split(r"(?<=[.!?\]])\s+(?=[A-Z])", answer.strip()):
-        ids = re.findall(r"\[(c\d+)\]", sentence)
-        if not ids:
-            problems.append(f"uncited: {sentence}")
-        for cid in ids:
+    for claim in data["claims"]:
+        if not (isinstance(claim, dict) and set(claim) == {"text", "cites"}
+                and isinstance(claim["text"], str) and claim["text"].strip()
+                and isinstance(claim["cites"], list)
+                and all(isinstance(c, str) for c in claim["cites"])):
+            problems.append("malformed claim")
+            continue
+        text = claim["text"].strip()
+        if len(text.splitlines()) > 1 or SECOND_SENTENCE.search(text):
+            problems.append(f"not a single sentence: {text}")
+        if not claim["cites"]:
+            problems.append(f"uncited: {text}")
+        for cid in claim["cites"]:
             p = passages.get(cid)
             if p is None:
                 problems.append(f"{cid} was not retrieved")
@@ -177,7 +197,7 @@ Embedding is small: 20,000 documents of 5,000 tokens at $0.00015 per thousand is
 [`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) is a general-purpose RAG starter with an offline mode, not a clinical system. Adapt it with the steps in [RAG over clinical corpora](../06-ai-ml/02-rag-clinical.md), then add what this architecture requires:
 
 1. Add `status`, `acl` and `patient` metadata to your sample chunks.
-2. Run `check_citations` on five answers, including one citing a superseded chunk and one with an uncited sentence.
+2. Run `check_citations` on answers that must all be blocked: a superseded chunk; an uncited claim; `Hold the drug. 10 mg may be given.` in one claim; the same with a lowercase drug name starting the second sentence; a second line `- double the next dose`; and plain prose instead of JSON.
 3. Turn NFR-4 into a script that fails when a threshold is missed.
 4. Recompute the cost table with your own volumes and one other model's published prices.
 

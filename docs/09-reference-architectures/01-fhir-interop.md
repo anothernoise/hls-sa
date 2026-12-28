@@ -1,6 +1,6 @@
 # FHIR interoperability platform
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -45,6 +45,8 @@ flowchart TB
   GW -.->|"request log"| Audit
 ```
 
+Publish a pointer to the archived message on the queue, not the body: [SQS caps a message at 1 MiB](https://aws.amazon.com/about-aws/whats-new/2025/08/amazon-sqs-max-payload-size-1mib/), and results with embedded documents can exceed that.
+
 Two details matter. The **raw archive** is separate from the queue, because a queue deletes a message once it is consumed; reprocessing after a mapping fix needs the archive. And the **authorization server** is its own component: a cloud FHIR service should not be assumed to be one (see [API management](../08-integration/02-api-management.md)).
 
 ### Component choices
@@ -72,11 +74,12 @@ sequenceDiagram
   participant F as FHIR store
   E->>I: ADT A01 over MLLP
   I->>A: Write raw bytes
-  I->>Q: Publish with group and dedup ID
+  I->>Q: Publish pointer with group and dedup ID
   Q-->>I: Stored
   I-->>E: ACK AA
   Q->>C: Next message for this patient
-  C->>F: Transaction Bundle of PUTs
+  C->>F: Read current resources
+  C->>F: Transaction Bundle of merged resources
   alt success
     F-->>C: 200 OK
     C->>Q: Delete message
@@ -92,7 +95,7 @@ sequenceDiagram
 
 Redelivery must update the same resources, not create new ones. The usual recipe is a conditional update on a business identifier (`PUT Patient?identifier=...`). On HealthLake that fails inside an atomic write: [conditional PUTs work only in `batch` Bundles](https://docs.aws.amazon.com/healthlake/latest/devguide/managing-fhir-resources-bundle.html), and on a short list of parameters (`_id`, alone or with `_tag`, `createdAt` or `_lastUpdated`), not `identifier`.
 
-The portable answer is to derive the logical id from the source identifier and use a plain `PUT` by id:
+The portable answer is to derive the logical id from the source identifier and write by id:
 
 ```python
 import uuid
@@ -123,7 +126,23 @@ fhir_id("Patient", "GENHOSP", "MRN12345")  # c288e672-a029-5a7c-aa05-523766ba132
 }
 ```
 
-Three caveats. A hash of a medical record number is **not** de-identification: anyone who knows the recipe can test candidate numbers. Treat these ids as PHI. Second, a `PUT` overwrites, so the converter still needs the stale-event check from [event-driven architecture](../08-integration/01-event-driven.md). Third, a merge (ADT^A40) changes which record is current: set the losing `Patient.active` to `false`, add `Patient.link` of type `replaced-by`, and repoint its encounters and results.
+The Bundle above is safe only the first time. A [FHIR `PUT` replaces the whole resource](https://hl7.org/fhir/R4/http.html#update), and an HL7v2 message carries only part of it, so a result message that writes its sparse `Patient` erases what ADT recorded. Make the converter follow four rules:
+
+1. **Resolve merged ids first.** Keep a map from each losing MRN to the surviving one and apply it before deriving ids, so that a late or replayed message cannot rewrite a replaced record.
+2. **Read, merge, write.** Fetch the current resource and change only the elements this message type owns. Where another writer can touch the same resource, write it with [`If-Match`](https://docs.aws.amazon.com/healthlake/latest/devguide/managing-fhir-resources-idempotency.html) on the version you read, directly by `PUT` or [`PATCH`](https://docs.aws.amazon.com/healthlake/latest/devguide/managing-fhir-resources-patch.html), and on a version conflict read again. HealthLake documents `If-Match` for those calls, not for Bundle entries, so test before relying on it there.
+3. **Declare ownership**, and agree it with the EHR team:
+
+| Message | Elements it may write |
+| --- | --- |
+| ADT (A01, A04, A08) | `Patient` demographics; `Encounter` class, status and location |
+| ORU^R01 | `Observation` and `DiagnosticReport`; creates a `Patient` only if none exists |
+| ADT^A40 | Losing `Patient.active` to `false` and a `Patient.link` of type `replaced-by`; repoints its encounters and results |
+
+4. **Drop stale events.** Record the last applied event time per resource and message type, and skip older ones (see [event-driven architecture](../08-integration/01-event-driven.md)).
+
+**Size limit.** A synchronous HealthLake `transaction` Bundle holds [at most 100 resources](https://docs.aws.amazon.com/healthlake/latest/devguide/managing-fhir-resources-bundle.html); a larger one gets HTTP 422, which a long result message can reach. Split it by order (`OBR`) group, each Bundle holding its `DiagnosticReport` and `Observation` resources (if one group alone is too large, write its observations before the report that lists them); deterministic ids make a partial failure safe to retry. The alternative is an asynchronous transaction (up to 500), but those are not processed in submission order, so hold that patient's queue until the poll reports completion.
+
+A hash of a medical record number is **not** de-identification: anyone who knows the recipe can test candidate numbers. Treat these ids as PHI.
 
 ## Decision records
 
@@ -134,7 +153,7 @@ Three caveats. A hash of a medical record number is **not** de-identification: a
 *Context:* MLLP senders block until acknowledged. *Decision:* archive and enqueue, then `AA`. *Alternatives:* acknowledge after the FHIR write. *Consequences:* a slow store no longer stalls the EHR; the EHR no longer learns of conversion errors, so dead-letter alerting is your job.
 
 **ADR-3: deterministic resource ids.**
-*Context:* replay must be safe inside transaction Bundles. *Decision:* UUIDv5 from assigner plus identifier. *Alternatives:* server-assigned ids with a lookup table; `batch` Bundles with conditional updates. *Consequences:* stateless converter; changing the recipe re-keys the whole store.
+*Context:* replay must be safe inside transaction Bundles. *Decision:* UUIDv5 from assigner plus identifier. *Alternatives:* server-assigned ids with a lookup table; `batch` Bundles with conditional updates. *Consequences:* no id lookup table (only the merge map and last-applied times); changing the recipe re-keys the whole store.
 
 **ADR-4: convert on ingest and keep the raw message.**
 *Context:* apps need FHIR now; mappings will be wrong sometimes. *Decision:* convert immediately, archive raw, version the mappings and record the version in `Provenance`. *Alternatives:* convert on read. *Consequences:* a mapping fix means a controlled replay.
@@ -180,7 +199,9 @@ List prices from the [HealthLake pricing page](https://aws.amazon.com/healthlake
 | Export | 60 GB × $0.19 | 11.40 |
 | **HealthLake subtotal** | | **about 435** |
 
-The page does not say how Bundle entries are counted; this assumes one query per resource written. Under that assumption writes, not apps, drive the query line.
+The page does not say how Bundle entries are counted; this assumes one query per resource written. Under that assumption writes, not apps, drive the query line. The reads that precede merged writes add queries too and are not included.
+
+A Standard tier is also listed, much cheaper for storage ($0.25 per GB) and queries ($0.015 per 10,000), but AWS calls it the older data store version and names SMART on FHIR as an Advanced feature, so this design uses Advanced. Advanced bulk import is free only for the first two months and is then billed like queries, which puts a price on a late backfill or a disaster-recovery rebuild.
 
 One switch changes the picture. Integrated NLP is [off by default](https://docs.aws.amazon.com/healthlake/latest/devguide/integrating-nlp.html); at $0.0010 per 100 characters, 20,000 documents a day of 3,000 characters would cost about $18,000 a month.
 

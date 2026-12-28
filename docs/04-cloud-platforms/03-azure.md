@@ -1,6 +1,6 @@
 # Azure for HLS
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -32,6 +32,7 @@ Both pillars of the earlier Azure story moved. Know these before you read any Mi
 | **MedTech service** (device data to FHIR) | Deprecation began 3 May 2025. Support for active instances in the listed regions ends 3 May 2028. Its documentation has moved to Microsoft's "previous versions" site. | Do not design new work on it. Build device ingestion yourself (see below). |
 | **Healthcare data solutions in Microsoft Fabric**, managed delivery | From 3 August 2026 Microsoft offers a downloadable source-code and documentation package for customer-managed deployment. From 1 October 2026 only existing customers can deploy the managed solution. Support for the managed solution ends 31 December 2027. | New customers deploy the customer-managed package and own its upgrades. |
 | **Unstructured clinical notes enrichment** and **Discover and build cohorts** (Fabric previews) | Discontinued in November 2025; Microsoft asks customers to remove the artefacts. | Call Text Analytics for health or a model from your own pipeline. |
+| **Azure AI Health Insights** (preview: Radiology Insights, Clinical Trials Matcher) | [Retired 31 December 2025](https://github.com/Azure/azure-sdk-for-js/issues/37163). Older Microsoft material still shows it. | No replacement is named in the notice. Do not design on it. |
 | **Microsoft Genomics** | Retired January 2025. | Run pipelines on Azure Batch or CycleCloud. |
 
 Pages to re-check: [MedTech service overview](https://learn.microsoft.com/en-us/azure/healthcare-apis/iot/overview), [healthcare data solutions overview](https://learn.microsoft.com/en-us/industry/healthcare/healthcare-data-solutions/overview), [Azure API for FHIR overview](https://learn.microsoft.com/en-us/azure/healthcare-apis/azure-api-for-fhir/overview).
@@ -69,7 +70,7 @@ Content-Type: application/json
   "resourceType": "Parameters",
   "parameter": [
     { "name": "inputData",
-      "valueString": "MSH|^~\\&|ADT1|GHH|LAB|GHH|20261201103000||ADT^A01|MSG0001|P|2.5\rPID|1||12345^^^GHH^MR||DOE^JANE||19800214|F\rPV1|1|I|4N^401^1" },
+      "valueString": "MSH|^~\\&|ADT1|GHH|LAB|GHH|20261201103000||ADT^A01|MSG0001|P|2.5\rEVN|A01|20261201103000\rPID|1||12345^^^GHH^MR||DOE^JANE||19800214|F\rPV1|1|I|4N^401^1" },
     { "name": "inputDataType", "valueString": "Hl7v2" },
     { "name": "templateCollectionReference",
       "valueString": "myregistry.azurecr.io/hl7v2templates@sha256:<digest>" },
@@ -102,6 +103,7 @@ The delivery model is the decision point:
 
 - **Text Analytics for health** (part of Azure Language in Foundry Tools) performs named entity recognition, relation extraction, entity linking to UMLS vocabularies and assertion detection, and can return FHIR-structured output. It is also available as a container for on-premises use. Microsoft states it is provided as-is and is not intended for use as a medical device or as a substitute for clinical judgement, and the customer must separately license the source vocabularies. See [Clinical NLP](../06-ai-ml/00-clinical-nlp.md).
 - **Azure OpenAI in Microsoft Foundry** provides hosted foundation models. Confirm the specific model and deployment type are within your BAA scope and region before sending PHI. See [The GenAI application stack](../06-ai-ml/10-genai-app-stack.md).
+- **Healthcare foundation models in Foundry** cover imaging: [MedImageInsight (embeddings), MedImageParse (segmentation) and CXRReportGen (grounded chest X-ray findings)](https://www.microsoft.com/en-us/research/project/multimodal-hls-foundation-models/hls-model-catalog/). The open-weight versions are for research and prototyping and run from the model catalogue; closed-weight Premium versions of MedImageInsight and CXRReportGen are serverless endpoints under enterprise terms with BAA coverage. Microsoft states the models are not designed or intended for clinical deployment as-is, so validation and any regulatory clearance are yours. Check the licence on each model card. See [Medical imaging AI](../06-ai-ml/01-medical-imaging.md).
 - **Dragon Copilot** (announced 3 March 2025) combines Dragon Medical One dictation with DAX Copilot ambient documentation. It is a clinician-facing product bought by clinical operations. For the platform architect the question is how its output reaches the analytics estate.
 
 ## Reference architecture: interoperability and analytics on Azure

@@ -1,6 +1,6 @@
 # NVIDIA for HLS
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -79,6 +79,8 @@ docker run --rm --gpus all \
     --out-bam /outputdir/sample.bam \
     --out-variants /outputdir/sample.vcf
 ```
+
+The FASTA alone is not enough: the reference must be indexed first, with `samtools faidx GRCh38.fa` and `bwa index GRCh38.fa`, and the index files kept beside it (NVIDIA's [whole-genome tutorial](https://docs.nvidia.com/clara/parabricks/v4.7.1/tutorials/detailed-tutorials/wgs-variant-calling) shows both steps).
 
 **What a clinical laboratory must add.** Parabricks documents that its output is equivalent to the open-source tools it accelerates and publishes a comparison with baseline tools. That is evidence for your validation, not a substitute for it: a laboratory that changes its secondary-analysis software re-validates against its own truth sets and records the container tag (here `4.8.0-1`) as part of the pipeline version. See [Sequencing pipelines](../07-genomics/00-sequencing-pipelines.md).
 

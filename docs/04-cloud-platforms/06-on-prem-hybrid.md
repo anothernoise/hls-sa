@@ -1,6 +1,6 @@
 # On-premises & hybrid for HLS
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -86,11 +86,20 @@ At 1 Gbps the seed occupies most of the link for a week, on a circuit that also 
 **HL7v2 feed during a link outage.** Assume 40 messages per second at 2 KB each. During a four-hour outage the interface engine must queue 40 × 3,600 × 4 = 576,000 messages, about 1.2 GB. That is trivial for disk and significant for operations: someone must know the queue is growing, the engine must preserve order per patient when it drains, and downstream consumers must tolerate a burst of four hours of events arriving in minutes. Write the outage behaviour into the design:
 
 1. The engine acknowledges the EHR as soon as the message is persisted locally, not when the cloud accepts it. Otherwise a WAN fault backs up into the EHR's outbound queue.
-2. The cloud endpoint is idempotent (keyed on `MSH-10`, the message control ID), so replays after a partial failure do not duplicate.
+2. The cloud endpoint is idempotent, so replays after a partial failure do not duplicate. Key on the sending application and facility (`MSH-3`, `MSH-4`) together with the message control ID (`MSH-10`): the control ID alone is unique only within a sender, and some senders reset or reuse it. Quarantine a message whose key has been seen but whose content differs; do not discard it.
 3. Queue depth and oldest-message age are alarmed, with a stated maximum outage the buffer is sized for.
 4. Clinical workflows that must work during the outage do not depend on the cloud at all.
 
 See [Event-driven integration](../08-integration/01-event-driven.md) for the delivery-guarantee patterns.
+
+## Recovery and ransomware
+
+Copying backups to cloud storage is not a recovery plan. The HIPAA Security Rule's contingency standard (45 CFR 164.308(a)(7)) requires a data backup plan, a disaster recovery plan and an emergency mode operation plan; see [HIPAA](../03-compliance/00-hipaa.md). Design for an attacker who holds administrator credentials:
+
+- **Set RPO and RTO per system** with clinical owners. The EHR, PACS and the interface engine rarely share one target.
+- **Keep one backup copy immutable and isolated:** object lock or offline media, in a separate account with separate credentials, so that whoever can encrypt production cannot also delete the backup.
+- **Test restores on a schedule**, including identity services and the interface engine's configuration, and time them against the RTO.
+- **Write the order of restoration and the downtime procedures** before the incident, and check restored systems for the intruder before reconnecting them.
 
 ## Connectivity
 

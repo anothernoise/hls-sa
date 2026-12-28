@@ -1,6 +1,6 @@
 # Cloud capability map for HLS
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -17,7 +17,7 @@ The next chapters cover each platform in depth. Before going there, you need a o
 
 > No platform excels at everything. Your job is to match the platform to the problem, not to defend a favourite.
 
-One warning before the table. Health-specific cloud services have a short shelf life. Between January 2025 and December 2026 the three hyperscalers retired, deprecated or closed to new customers ten health-specific services or features (listed in [What was retired](#what-was-retired-and-what-replaced-it) below), and renamed their AI platforms along the way. Treat every cell in this chapter as a statement that was true in December 2026 and re-check the vendor page linked beside it before it goes into a proposal.
+One warning before the table. Health-specific cloud services have a short shelf life. Between January 2025 and December 2026 the three hyperscalers retired, deprecated or closed to new customers eleven health-specific services or features (listed in [What was retired](#what-was-retired-and-what-replaced-it) below), and renamed their AI platforms along the way. Treat every cell in this chapter as a statement that was true in December 2026 and re-check the vendor page linked beside it before it goes into a proposal.
 
 ## The capability map
 
@@ -49,7 +49,7 @@ Status of every cell is **as of December 2026**. "—" means no first-party serv
 
 | Capability | AWS | Google Cloud | Azure | Databricks | Snowflake |
 | --- | --- | --- | --- | --- | --- |
-| **Managed FHIR store** | AWS HealthLake (FHIR R4) | Cloud Healthcare API FHIR stores (DSTU2, STU3, R4) | Azure Health Data Services FHIR service (R4) | — | — |
+| **Managed FHIR store** | AWS HealthLake (FHIR R4) | Cloud Healthcare API FHIR stores (DSTU2, STU3, R4, R5) | Azure Health Data Services FHIR service (R4) | — | — |
 | **Genomics workflows** | AWS HealthOmics (workflows and sequence storage) | — (run Nextflow or dsub on Batch) | — (run pipelines on Azure Batch or CycleCloud) | — (runs on Spark clusters) | — |
 | **Clinical NLP** | Amazon Comprehend Medical | — (Gemini models; open MedGemma) | Text Analytics for health (Azure Language) | — (partner libraries or hosted models) | — (Cortex AI functions, general purpose) |
 | **Medical imaging / DICOM** | AWS HealthImaging | Cloud Healthcare API DICOM stores | Azure Health Data Services DICOM service | — | — |
@@ -73,7 +73,7 @@ A "Yes" in a compliance row hides the part that matters, so read these as condit
 - **HIPAA.** All five vendors will act as a business associate, but each BAA covers a *list* of services. AWS and Google publish theirs; on Azure the BAA comes with the Product Terms; Databricks applies its BAA when you enable the compliance security profile; Snowflake requires a signed BAA before any PHI is stored and positions Business Critical edition (or higher) for PHI. A service that is not on the list is out of bounds for PHI even though the account has a BAA. See [HIPAA](../03-compliance/00-hipaa.md).
 - **HITRUST.** Each vendor holds a HITRUST certification for a defined scope of services. What you inherit is a set of controls for those services, not a certification of your workload. See [HITRUST](../03-compliance/01-hitrust.md).
 - **GxP / 21 CFR Part 11.** There is no GxP certification for a cloud provider; AWS says so explicitly on its GxP page. Vendors publish qualification guidance, and the regulated company validates its own system. See [GxP and Part 11](../03-compliance/02-gxp-part11.md).
-- **FedRAMP and US government regions.** Authorisation is per service and per region. As of December 2026 AWS HealthLake, HealthOmics and HealthImaging list no GovCloud (US) endpoints, so a GovCloud customer cannot use the purpose-built health services described in the [AWS chapter](./01-aws.md) and has to assemble the same capabilities from general services.
+- **FedRAMP and US government regions.** Authorisation is per service and per region. As of December 2026 AWS HealthLake, HealthOmics and HealthImaging list no GovCloud (US) endpoints, so a GovCloud customer has to assemble those three capabilities from general services. Amazon Comprehend Medical, also described in the [AWS chapter](./01-aws.md), [is available in AWS GovCloud (US-West)](https://docs.aws.amazon.com/govcloud-us/latest/UserGuide/govcloud-cmpm.html).
 
 ## What was retired and what replaced it
 
@@ -85,6 +85,7 @@ A "Yes" in a compliance row hides the part that matters, so read these as condit
 | Google Cloud Life Sciences | Shut down July 2025 | Batch | [Batch documentation](https://docs.cloud.google.com/batch/docs/get-started) |
 | Google Agent Search for healthcare (formerly Vertex AI Search for Healthcare) | Deprecated; unavailable after 15 May 2027 | None named | [Healthcare search app page](https://docs.cloud.google.com/generative-ai-app-builder/docs/create-app-hc) |
 | Azure API for FHIR | Retired (Azure Government until 29 October 2027) | Azure Health Data Services FHIR service | [Azure API for FHIR overview](https://learn.microsoft.com/en-us/azure/healthcare-apis/azure-api-for-fhir/overview) |
+| Azure AI Health Insights (preview: Radiology Insights, Clinical Trials Matcher) | Retired 31 December 2025 | None named | [Retirement notice in the Azure SDK repository](https://github.com/Azure/azure-sdk-for-js/issues/37163) |
 | Azure MedTech service | Deprecation began 3 May 2025; support for active instances ends 3 May 2028 | Microsoft points to the open-source version, whose repository is now archived; in practice, build device ingestion yourself | [MedTech service overview](https://learn.microsoft.com/en-us/azure/healthcare-apis/iot/overview) |
 | Microsoft Genomics | Retired January 2025 | — | [Microsoft lifecycle page](https://learn.microsoft.com/en-us/lifecycle/products/microsoft-genomics) |
 | Healthcare data solutions in Microsoft Fabric (managed) | Closed to new customers from 1 October 2026; support ends 31 December 2027 | Downloadable customer-managed package | [Healthcare data solutions overview](https://learn.microsoft.com/en-us/industry/healthcare/healthcare-data-solutions/overview) |
@@ -114,7 +115,7 @@ These are starting points, not rules. Validate each against the customer's actua
 - The customer already runs on AWS and the workload spans several modalities (FHIR, imaging, genomics).
 - They want a managed genomics **workflow** service; HealthOmics is the only one left among the hyperscalers.
 - **Comprehend Medical** covers the clinical NLP need without a custom model.
-- Caveat: if the requirement is GovCloud (US), check each service's endpoint list first. The purpose-built health services are not there.
+- Caveat: if the requirement is GovCloud (US), check each service's endpoint list first. HealthLake, HealthImaging and HealthOmics are not there; Comprehend Medical is (US-West).
 
 ### Choose Google Cloud when…
 
@@ -153,20 +154,20 @@ Most enterprise HLS estates use more than one platform: an on-premises EHR feedi
 
 A regional health system (Epic on-premises, Microsoft 365, a six-person data team that writes SQL and some Python) wants a clinical analytics platform with OMOP, a FHIR API for a patient app, and a first generative-AI use case (discharge-summary drafting). The weights and 1-5 scores below are **illustrative**; the point is the method. You set the weights with the customer before you score, so the result cannot be reverse-engineered to a favourite.
 
-| Criterion | Weight | AWS | Google Cloud | Azure | Databricks on Azure |
+| Criterion | Weight | AWS | Google Cloud | Azure (FHIR service and Fabric, own code) | Databricks on Azure |
 | --- | --- | --- | --- | --- | --- |
 | Existing contracts and identity | 25 | 2 | 2 | 5 | 4 |
 | Managed FHIR API for the patient app | 15 | 4 | 4 | 4 | 4 (uses the Azure FHIR service) |
 | OMOP analytics fit for a SQL-first team | 20 | 3 | 4 | 3 | 4 |
 | Generative AI path with a BAA | 15 | 4 | 4 | 4 | 4 |
-| Lifecycle risk of the services in the design | 15 | 4 | 2 | 2 | 4 |
+| Lifecycle risk of the services in the design | 15 | 4 | 2 | 4 | 4 |
 | Team skills and hiring | 10 | 2 | 2 | 4 | 3 |
-| **Weighted total (out of 500)** | 100 | **310** | **300** | **375** | **390** |
+| **Weighted total (out of 500)** | 100 | **310** | **300** | **405** | **390** |
 
 How to read it:
 
-- The arithmetic is weight times score, summed. For Azure: 25×5 + 15×4 + 20×3 + 15×4 + 15×2 + 10×4 = 375.
-- "Lifecycle risk" is scored from the retirement table above. Azure scores 2 here only if the design depends on the managed Fabric healthcare solution (closed to new customers); a design that uses plain Fabric or Databricks for the lakehouse scores higher, which is what the last column shows.
+- The arithmetic is weight times score, summed. For Azure: 25×5 + 15×4 + 20×3 + 15×4 + 15×4 + 10×4 = 405.
+- "Lifecycle risk" is scored from the retirement table above, and only designs the customer can actually deploy are scored. A new customer cannot deploy the managed Fabric healthcare solution (closed to new customers from 1 October 2026), so the Azure column is a design on the FHIR service and plain Fabric with the team's own OMOP transformations.
 - The two leading options are within 15 points. A gap that small is not a decision. It tells you the choice turns on one or two criteria, so run a proof of concept on those (here: OMOP transformation effort and the team's comfort with Spark) instead of arguing about the total.
 - Record the table, the weights and the date in an [ADR](../01-foundations/02-c4-and-adrs.md). The lifecycle column goes stale fastest.
 
@@ -211,7 +212,7 @@ Success criterion: every service in your design has a dated status line and a li
 1. Which hyperscaler still offers a managed genomics workflow service as of December 2026, and what happened to the other two vendors' genomics services?
 2. A customer wants to use Google Cloud for clinical NLP. What happened to the Healthcare Natural Language API, and what does Google recommend instead?
 3. A federal customer requires AWS GovCloud (US). Why can they not simply adopt HealthLake, HealthImaging and HealthOmics?
-4. In the worked example, the top two options are 15 points apart. What should you do next, and why is the "lifecycle risk" criterion scored differently for the two Azure-based designs?
+4. In the worked example, the top two options are 15 points apart. What should you do next, and why does the table not score an Azure design built on the managed Fabric healthcare solution?
 5. Why is "Yes" an insufficient answer in the HIPAA row of the capability table? Give the condition that applies to Databricks and the one that applies to Snowflake.
 
 ## Further reading

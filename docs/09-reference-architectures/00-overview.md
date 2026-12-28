@@ -1,6 +1,6 @@
 # Reference architectures: overview
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -75,7 +75,7 @@ No worked case exists for these. Use the chapters listed, and write the seven se
 
 ## Worked example: adapting a case
 
-A health plan asks for the four APIs that CMS-0057-F requires by 2027: Patient Access, Provider Access, Payer-to-Payer and Prior Authorization (for items and services, not drugs). Start from case 1, then check each assumption.
+A health plan asks for the four APIs that CMS-0057-F requires by 2027: Patient Access, Provider Access, Payer-to-Payer and Prior Authorization (for items and services, not drugs). [CMS-0062-P](https://www.cms.gov/newsroom/fact-sheets/2026-cms-interoperability-standards-prior-authorization-drugs-proposed-rule), proposed in April 2026 and not final as of December 2026, would extend prior authorization to drugs from 1 October 2027, so design the payer API to take them later. Start from case 1, then check each assumption.
 
 | Case 1 assumption | Still true for the payer? | Change needed |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # Genomics pipeline
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -83,8 +83,12 @@ Events get redelivered. The `requestId` of [`StartRun`](https://docs.aws.amazon.
 ```python
 import hashlib, json
 
-def request_id(sample_id: str, input_sha256s: list[str], workflow_version: str) -> str:
-    key = json.dumps([sample_id, sorted(input_sha256s), workflow_version])
+def request_id(sample_id: str, input_sha256s: list[str], reference_sha256s: dict[str, str],
+               workflow_version: str, container_digests: dict[str, str],
+               parameters: dict, attempt: int = 1) -> str:
+    """Everything that can change the result goes into the key."""
+    key = json.dumps([sample_id, sorted(input_sha256s), reference_sha256s, workflow_version,
+                      container_digests, parameters, attempt], sort_keys=True)
     return hashlib.sha256(key.encode()).hexdigest()  # 64 characters; the limit is 128
 ```
 
@@ -98,7 +102,7 @@ aws omics start-run \
   --request-id "$REQUEST_ID"
 ```
 
-A deliberate re-run (after a failure you fixed) needs a new token, so add an attempt number to the key. Keep your own run table as the record.
+Include the reference and annotation checksums and the fully resolved parameters: otherwise a new reference under the same workflow version looks like a retry, no run starts and NFR-3 is broken. A deliberate re-run (after a failure you fixed) needs a new token, so raise `attempt`. Keep your own run table as the record.
 
 **Capacity check.** Assume 8 hours per genome. The [default quota](https://docs.aws.amazon.com/general/latest/gr/healthomics-quotas.html) is 10 concurrent runs with static run storage, which gives 10 × 24 ÷ 8 = 30 genomes a day: below NFR-1. With dynamic run storage the default is 50, or 150 a day. Also check 25 concurrent tasks per run and, for GPU pipelines, 12 active GPUs per Region. Request increases before launch and measure your real run time.
 
@@ -148,11 +152,14 @@ Published example prices as of December 2026 ([HealthOmics](https://aws.amazon.c
 
 | Line | Calculation | USD |
 | --- | --- | --- |
-| Secondary analysis (Ready2Run germline, US East) | 10,000 × $10.00 | 100,000 once |
+| Secondary analysis (proxy: Ready2Run germline, US East) | 10,000 × $10.00 | 100,000 once |
 | Raw reads in the sequence store (AWS Ireland example) | 10,000 × about $2.15 | about 21,500 a year |
 | Outputs left in S3 Standard | 10,000 × 25 GB × $0.023 × 12 | 69,000 a year |
 | Outputs in Glacier Instant Retrieval | 10,000 × 25 GB × $0.004 × 12 (plus retrieval) | 12,000 a year |
 | Variant table | 4,800 GB × $0.0265 × 12 | about 1,500 a year |
+| Second-Region copy for recovery: reads, plus outputs in Glacier Instant Retrieval | about 21,500 + 12,000 | about 33,500 a year |
+
+The compute line is not the design in ADR-1. [Private workflows bill](https://aws.amazon.com/healthomics/pricing/) each task's instance time plus run storage, so run one genome, add up those charges and replace the proxy. Use a Ready2Run workflow itself only if it meets your validation needs. The replica line assumes the second Region charges the same rates and excludes inter-Region transfer.
 
 Storage accumulates: by year five the yearly storage lines are about five times the figures above, while compute stays flat. Lifecycle rules on outputs matter more than tuning the variant table. Query cost depends on layout, and one full scan of a large cohort is billed by the terabyte; see [variant store on AWS](../07-genomics/03-variant-store-aws.md). Interpretation staff time, software licences and validation effort are not included.
 

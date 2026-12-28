@@ -1,6 +1,6 @@
 # GCP for HLS
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -15,7 +15,7 @@ After this chapter you will be able to:
 
 Google Cloud's HLS offer rests on three durable pieces: the **Cloud Healthcare API** for clinical data ingestion and interoperability, **BigQuery** for analytics, and Google's ML and generative-AI platform for models. That platform was called Vertex AI until 22 April 2026, when Google announced **Gemini Enterprise Agent Platform** as its evolution; Google's documentation now calls it the **Gemini platform**. Expect all three names in customer conversations and older material.
 
-What has changed most since 2024 is the healthcare-specific AI layer. Google has withdrawn four of the services earlier editions of this chapter listed (see the status table below). The remaining pattern is: Google-managed stores for FHIR, HL7v2 and DICOM; general Gemini models for language tasks; and **MedGemma** as an open model family you host and validate yourself.
+What has changed most since 2024 is the healthcare-specific AI layer. Of the services earlier editions of this chapter listed, Google has shut down four and deprecated one (see the status table below). The remaining pattern is: Google-managed stores for FHIR, HL7v2 and DICOM; general Gemini models for language tasks; and **MedGemma** as an open model family you host and validate yourself.
 
 > Google signs a BAA that covers a published list of products, and states that HIPAA compliance is a shared responsibility: you remain responsible for configuring and securing your environment. Check that every product in your design is on the [covered list](https://docs.cloud.google.com/docs/security/compliance/hipaa). See [HIPAA](../03-compliance/00-hipaa.md).
 
@@ -23,12 +23,12 @@ What has changed most since 2024 is the healthcare-specific AI layer. Google has
 
 | Service | Role | Status (as of December 2026) |
 | --- | --- | --- |
-| **Cloud Healthcare API** | One API with FHIR (DSTU2, STU3, R4), HL7v2 and DICOM (DICOMweb) stores, de-identification, Pub/Sub notifications and export to BigQuery. | Generally available; on the BAA list. |
+| **Cloud Healthcare API** | One API with FHIR (DSTU2, STU3, R4, R5), HL7v2 and DICOM (DICOMweb) stores, de-identification, Pub/Sub notifications and export to BigQuery. | Generally available; on the BAA list. |
 | **BigQuery** | Serverless warehouse and the analytics engine. FHIR resources and DICOM metadata can be streamed into it. | Generally available; on the BAA list. |
 | **Gemini platform** (formerly Vertex AI, then Gemini Enterprise Agent Platform) | Model training and hosting, Gemini models, Model Garden, agent runtime and governance. | Generally available; "Generative AI in Gemini platform" is on the BAA list. |
 | **MedGemma** | Open models for medical text and image comprehension, on Hugging Face and in Model Garden. The current release is MedGemma 2. | Available. Google states it is not clinical-grade and needs adaptation and validation by the developer. |
 | **Batch** | Managed batch scheduling for genomics and large ETL; supports Nextflow and dsub. | Generally available; on the BAA list. |
-| **AI for Healthcare (Gemini agents)** | Packaged agent skills for providers and payers (record synthesis, appointment preparation, prior authorisation, utilisation review, benefits). Reads the EHR; does not write back. | **Preview.** Treat as roadmap, not a design dependency. |
+| **[Gemini for healthcare](https://cloud.google.com/blog/products/ai-machine-learning/gemini-for-healthcare)** | Packaged agent skills for providers and payers (record synthesis, appointment preparation, prior authorisation, utilisation review, benefits). Its EHR connectors are read-only: no write-back. | **Preview** in the US, announced 10 November 2026. Treat as roadmap, not a design dependency. |
 
 ### What was retired and what replaced it
 
@@ -137,11 +137,13 @@ profiles {
     process.executor = 'google-batch'
     workDir          = 'gs://my-bucket/work'
     google.project   = 'my-project'
-    google.region    = 'us-central1'
+    google.location  = 'us-central1'   // where the jobs run
     google.batch.serviceAccountEmail = 'nf-runner@my-project.iam.gserviceaccount.com'
   }
 }
 ```
+
+Set `google.location`. The [Nextflow Google plugin](https://github.com/nextflow-io/nextflow/blob/master/plugins/nf-google/src/main/nextflow/cloud/google/GoogleOpts.groovy) reads that option, defaults to `us-central1` and has no `google.region` option, although [Google's own Batch guide](https://docs.cloud.google.com/batch/docs/nextflow) shows `google.region`. Copying that into an EU or Canadian profile would leave jobs running in the United States, a data-residency breach. After the first run, confirm where the jobs ran (for example `gcloud batch jobs list --location=REGION`).
 
 The job's service account needs the Batch Agent Reporter role and access to the work bucket; the user who submits needs Batch Job Editor and Service Account User on that account. Use a dedicated service account, not the Compute Engine default, which carries the Editor role. **GKE** runs long-lived services such as the MLLP adapter. Keep compute in the same region as the storage it reads. See [Sequencing pipelines](../07-genomics/00-sequencing-pipelines.md).
 
@@ -209,4 +211,5 @@ Success criterion: you can state the retrieval hit rate on your ten questions an
 - [Introducing Gemini Enterprise Agent Platform](https://cloud.google.com/blog/products/ai-machine-learning/introducing-gemini-enterprise-agent-platform)
 - [MedGemma (Health AI Developer Foundations)](https://developers.google.com/health-ai-developer-foundations/medgemma)
 - [Orchestrate jobs by running Nextflow pipelines on Batch](https://docs.cloud.google.com/batch/docs/nextflow)
+- [Gemini for healthcare announcement](https://cloud.google.com/blog/products/ai-machine-learning/gemini-for-healthcare)
 - [Open Health Stack](https://developers.google.com/open-health-stack)

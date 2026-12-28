@@ -1,6 +1,6 @@
 # Databricks for HLS
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -52,7 +52,7 @@ See [Lakehouse vs warehouse](../05-data-platforms/00-lakehouse-vs-warehouse.md) 
 | --- | --- | --- |
 | **Delta Lake** | Storage format: ACID tables, time travel, schema evolution on object storage. | Core product. Unity Catalog can also create managed Apache Iceberg tables, readable by external Iceberg engines. |
 | **Unity Catalog** | Governance: grants, row filters, column masks, attribute-based (ABAC) policies driven by governed tags, lineage, audit logs in system tables. | Core product. |
-| **dbignite** | Open-source library that extracts and flattens resources from FHIR bundles into Spark tables, with FHIR R4 and R5 schemas and an OMOP mapping module. | Open-source repository under `databricks-industry-solutions`, last updated February 2026. Its README states no support commitment, so pin a commit and test it against your data. |
+| **dbignite** | Open-source library that extracts and flattens resources from FHIR bundles into Spark tables, with FHIR R4 and R5 schemas and an OMOP mapping module. | Open-source repository under `databricks-industry-solutions`, last updated February 2026. Its README states no support commitment, so pin a commit and test it against your data. Set `schema_version` to `r4` or `r5`: the default is `ci-build`, which holds unfinalised FHIR changes. |
 | **Glow** | Open-source toolkit for large-scale genomic analysis on Spark; reads VCF, BGEN and PLINK. | Active open-source project. |
 | **MLflow and Model Serving** | Experiment tracking, model registry and serving next to the governed data. | Core product. |
 | **Foundation Model APIs** | Databricks-hosted foundation models through pay-per-token or provisioned-throughput endpoints. | Core product. Databricks states provisioned-throughput endpoints are available with compliance certifications such as HIPAA; check the mode you intend to use. |
@@ -100,7 +100,9 @@ ALTER TABLE clinical.gold.visit_occurrence
 What an experienced reviewer will ask next:
 
 - **Does it scale past a few tables?** Per-table masks and filters are managed by each table owner. For consistent rules across an OMOP schema, Databricks recommends ABAC policies, which attach at catalog or schema level and apply through governed tags (tag a column `phi`, and the mask follows).
-- **What bypasses it?** Row filters and column masks cannot be applied to views. Tables that carry them cannot be read through the Iceberg REST catalog or Unity REST APIs, with an exception Databricks documents for cross-engine ABAC. Runtimes below 12.2 LTS return no data from such tables. So an external engine reading the same storage path directly is outside these controls; lock down the storage credentials.
+- **What bypasses it?** Anyone who reads the underlying files directly with cloud storage credentials is outside Unity Catalog, so lock those down. A copy (`CREATE TABLE AS SELECT`, an export) made by someone who sees clear values is an ordinary object with no mask unless you add one.
+- **What is merely restricted?** These [limitations](https://docs.databricks.com/aws/en/data-governance/unity-catalog/filters-and-masks/) refuse access rather than leak it. Table-level filters and masks cannot be applied to views; tables that carry them do not support path-based access, time travel or clones, and cannot be read through the Iceberg REST catalog or Unity REST APIs (except for cross-engine ABAC). Runtimes below 12.2 LTS return no data.
+- **Which compute can read it?** On dedicated access mode, common for ML clusters, reading these tables needs Databricks Runtime 15.4 LTS or later and serverless compute enabled in the workspace; writing needs 16.3 or later.
 - **Is the real filter hard-coded?** The literal `101` is for illustration. In practice the function looks up the caller's permitted sites in a mapping table.
 - **Where is the evidence?** Audit logs are queryable as a system table and Unity Catalog records lineage. That is what you hand a [HITRUST](../03-compliance/01-hitrust.md) assessor, with the caveat that you must set and document their retention.
 
@@ -108,7 +110,7 @@ What an experienced reviewer will ask next:
 
 There are two reasonable on-ramps for FHIR data, and the choice is a trade-off.
 
-- **dbignite** understands bundles (and bulk-export NDJSON) and FHIR resource schemas, and gets you flattened tables quickly. You take a dependency on an open-source library whose release cadence you do not control.
+- **dbignite** understands bundles (and bulk-export NDJSON) and FHIR resource schemas, and gets you flattened tables quickly. Name the FHIR version, `FhirSchemaModel(schema_version="r4")`; never rely on the default. You take a dependency on an open-source library whose release cadence you do not control.
 - **Plain SQL or Lakeflow pipelines** over bulk-export NDJSON (one resource per line) need no extra library: read the files with `read_files`, keep the raw JSON in Bronze, and project the elements you need in Silver. You write more mapping code and own all of it.
 
 For a bulk-export-driven platform the second is often the lower-risk default; dbignite earns its place when the source delivers bundles (for example messages or documents), when you need many resource types flattened at once, or when you want its OMOP mappings as a starting point. Either way, keep the raw payload so that a mapping fix can be replayed. See [SQL on FHIR](../02-interoperability/07-sql-on-fhir.md).
@@ -168,7 +170,7 @@ Success criterion: you can show masked and unmasked results for the same query f
 1. Why do you choose Databricks for a layer, not as a cloud, and which layer is that?
 2. Give the current names for "Mosaic AI Model Serving", "Delta Live Tables" and "Delta Sharing".
 3. Which setting must be enabled on a workspace before PHI is processed, and why should you decide on it before the workspace holds regulated data?
-4. In the worked example, what are two ways a reader could bypass a row filter or column mask if storage access is not locked down or the wrong object type is used?
+4. In the worked example, name two ways unmasked data can still reach someone despite the mask and row filter, and one limitation that refuses access instead of leaking.
 5. When would you choose dbignite over plain SQL on bulk-export NDJSON, and what dependency do you accept?
 6. What does every collaborator in a Databricks clean room need?
 

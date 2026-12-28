@@ -1,6 +1,6 @@
 # AWS for HLS
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -21,7 +21,7 @@ AWS offers the broadest set of purpose-built managed health services of the thre
 
 | Service | Modality | What it does | Status (as of December 2026) |
 | --- | --- | --- | --- |
-| **AWS HealthLake** | FHIR | Managed FHIR R4 data store: REST API, search, FHIR Bulk Data export, SMART on FHIR authorisation, integrated medical NLP over text in the store, SQL access through Athena. | Generally available in eight Regions. The Data Transformation Agent (C-CDA and CSV to FHIR) and duplicate-record linking are **Preview**. |
+| **AWS HealthLake** | FHIR | Managed FHIR R4 data store: REST API, search, FHIR Bulk Data export, SMART on FHIR authorisation, optional integrated medical NLP over text in the store (off by default), SQL access through Athena. | Generally available in eight Regions. The Data Transformation Agent (C-CDA and CSV to FHIR) and duplicate-record linking are **Preview**. |
 | **AWS HealthImaging** | DICOM | Managed imaging store. Organises imported DICOM P10 data into image sets, offers DICOMweb-conformant APIs plus cloud-native APIs, returns frames as HTJ2K, and tiers storage automatically. | Generally available in five Regions. |
 | **AWS HealthOmics** | Genomics | Managed workflow runs (WDL, Nextflow, CWL), sequence and reference stores. | Workflows and storage generally available. **Variant and annotation stores are closed to new customers since 7 November 2025.** |
 | **Amazon Comprehend Medical** | Clinical NLP | Detects medical entities in English text and links them to ICD-10-CM, RxNorm and SNOMED CT. | Generally available. English (US) only. |
@@ -77,7 +77,8 @@ A provider needs to backfill 60 million FHIR resources and then keep the store c
 | Write requests per data store | 3,000 per second |
 | Write capacity consumed | scales with payload size in 1 KB steps; a 4 KB payload uses four times the capacity |
 | `transaction` Bundle | consumes twice the write capacity of a `batch` Bundle |
-| Resources per Bundle | 500 |
+| Resources per `batch` Bundle | 500 |
+| Resources per `transaction` Bundle | [100 synchronous](https://docs.aws.amazon.com/healthlake/latest/devguide/managing-fhir-resources-bundle.html) (HTTP 422 above that); 500 asynchronous (`Prefer: respond-async`), not processed in submission order |
 | Search requests (GET) per data store | 100 per second |
 | Import job | 5,000 GB in total, 50 GB per file, one concurrent import job |
 
@@ -87,7 +88,7 @@ A provider needs to backfill 60 million FHIR resources and then keep the store c
 
 **Steady state.** If the interface engine writes 200 resources per second at 4 KB, it consumes 800 of the 3,000 units, leaving headroom. Requesting strong history consistency doubles consumption per resource.
 
-**Analytics.** A default of 100 search requests per second per data store tells you what the FHIR API is for: transactional access by applications. Population queries belong in Athena over the exported or integrated tables, not in FHIR search loops. See [SQL on FHIR](../02-interoperability/07-sql-on-fhir.md).
+**Analytics.** A default of 100 search requests per second per data store tells you what the FHIR API is for: transactional access by applications. Population queries belong in Athena over the exported or integrated tables, not in FHIR search loops. Since [18 November 2026](https://docs.aws.amazon.com/healthlake/latest/devguide/releases.html) HealthLake also offers governed query paths from [Databricks](https://docs.aws.amazon.com/healthlake/latest/devguide/integrating-databricks.html) (OpenSharing) and [Snowflake](https://docs.aws.amazon.com/healthlake/latest/devguide/integrating-snowflake.html) (read-only). See [SQL on FHIR](../02-interoperability/07-sql-on-fhir.md).
 
 The decision this produces: bulk import for history, `batch` Bundles for throughput where atomicity is not needed, `transaction` Bundles only where it is, and a quota-increase request filed before go-live if steady-state writes approach the default.
 
@@ -122,15 +123,16 @@ A common shortcut is "federal customer, therefore AWS GovCloud, therefore the AW
 | HealthLake | Eight commercial Regions (three US, Canada, Ireland, London, Mumbai, Sydney) | None listed |
 | HealthImaging | Five commercial Regions (N. Virginia, Oregon, Ireland, London, Sydney) | None listed |
 | HealthOmics | Ten commercial Regions; storage and analytics endpoints in a subset | None listed |
+| Comprehend Medical | Commercial Regions and GovCloud | [Available in US-West](https://docs.aws.amazon.com/govcloud-us/latest/UserGuide/govcloud-cmpm.html), with its own default throughput quotas |
 
-A GovCloud customer therefore builds the equivalent from general services: an open-source or commercial FHIR server on containers, DICOM on S3 with a third-party archive, and workflows on AWS Batch. The US commercial Regions do offer FIPS endpoints for these services, which matters for some federal requirements but is not the same as a GovCloud authorisation. Confirm the customer's actual requirement (FedRAMP level, region restriction) before assuming either path, and check the [FedRAMP services-in-scope page](https://aws.amazon.com/compliance/services-in-scope/FedRAMP/).
+A GovCloud customer can therefore use Comprehend Medical as it is, but builds the equivalent of the other three from general services: an open-source or commercial FHIR server on containers, DICOM on S3 with a third-party archive, and workflows on AWS Batch. The US commercial Regions do offer FIPS endpoints for HealthLake, HealthImaging and HealthOmics, which matters for some federal requirements but is not the same as a GovCloud authorisation. Confirm the customer's actual requirement (FedRAMP level, region restriction) before assuming either path, and check the [FedRAMP services-in-scope page](https://aws.amazon.com/compliance/services-in-scope/FedRAMP/).
 
 ## Failure modes and trade-offs
 
 - **Designing on a closed or preview feature.** Variant stores are closed to new customers; the Data Transformation Agent and several Connect Health agents are or were Preview. Preview features are often outside compliance scope.
 - **Region mismatch.** HealthImaging is in five Regions and HealthLake in eight. A data-residency requirement outside those Regions removes the service from the design.
 - **Using the FHIR store as a warehouse.** See the search quota above.
-- **Assuming integrated NLP is free of consequences.** HealthLake's integrated NLP writes extracted entities back as FHIR resources. Decide whether machine-extracted codes should sit beside clinician-entered data, and label their provenance. See [Clinical NLP](../06-ai-ml/00-clinical-nlp.md).
+- **Assuming integrated NLP is on, or free of consequences.** It is [off by default on every data store](https://docs.aws.amazon.com/healthlake/latest/devguide/integrating-nlp.html) and is enabled through an AWS support case. It writes extracted entities back as FHIR resources that you can read by id but not find with FHIR search; query the NLP output through Athena. Decide whether machine-extracted codes should sit beside clinician-entered data, and label their provenance. See [Clinical NLP](../06-ai-ml/00-clinical-nlp.md).
 - **Service coupling.** The more of the purpose-built services you adopt, the more of your design depends on their roadmap. Keep the durable copy of data in open formats in S3 (NDJSON, Parquet or Iceberg, DICOM P10). See [Portability and lock-in](./08-portability-lock-in.md).
 - **Egress on genomics and imaging.** Moving terabytes out of a Region is slow and billed. Bring compute to the data.
 

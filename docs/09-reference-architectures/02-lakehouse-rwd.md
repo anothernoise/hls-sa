@@ -1,6 +1,6 @@
 # RWD lakehouse
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -71,7 +71,7 @@ sequenceDiagram
   A->>R: Submit protocol and manifest
   R->>G: Check quality gate for this release
   G-->>R: Passed
-  R->>S: Copy CDM tables at the tagged version
+  R->>S: Copy CDM and vocabulary tables of this release
   R->>S: Generate cohorts and run analyses
   R->>R: Apply minimum cell count
   R->>V: Aggregates and diagnostics
@@ -94,8 +94,8 @@ protocol_commit: 9f3c2ab
 cdm:
   version: "5.4"                 # cdm_source.cdm_version
   vocabulary_version: "v5.0 <release date>"
-  table_tag: study-hf001
-  study_schema: study_hf001
+  snapshot_label: study-hf001    # also the table tag where the engine has one
+  study_schema: study_hf001      # read-only copy, vocabulary tables included
 code:
   etl_commit: 41be07d
   r_lockfile: renv.lock          # exact HADES package versions
@@ -105,17 +105,22 @@ linkage:
   token_type: "<vendor token id>"
 ```
 
-Tag the tables, then materialise the study schema from the tag. This is [Apache Iceberg syntax in Spark](https://iceberg.apache.org/docs/latest/branching/):
+Materialise the study schema by copying each table the study reads. This form works on Databricks, Snowflake and Redshift:
 
 ```sql
-ALTER TABLE omop.condition_occurrence
-  CREATE TAG `study-hf001` RETAIN 1825 DAYS;
+CREATE TABLE study_hf001.condition_occurrence AS
+SELECT * FROM omop.condition_occurrence;
 
-CREATE TABLE study_hf001.condition_occurrence USING iceberg AS
-SELECT * FROM omop.condition_occurrence VERSION AS OF 'study-hf001';
+-- The vocabulary is part of the study: copy it too
+CREATE TABLE study_hf001.concept AS SELECT * FROM omop.concept;
+CREATE TABLE study_hf001.concept_ancestor AS SELECT * FROM omop.concept_ancestor;
 ```
 
-Two traps. A tag is per table, so **pause the CDM load while tagging** or the tables will not be consistent with each other. And table history is not an archive: Databricks [advises against using it as one](https://docs.databricks.com/aws/en/delta/history). Deleted files are kept 7 days by default, and recent runtimes block time travel beyond that setting.
+Repeat for every clinical and vocabulary table in scope, plus `source_to_concept_map`; a version string alone does not let a study re-run. (Pointing the manifest at an immutable, retained copy of that exact vocabulary release also works.) Run the copy as a principal that sees the rows the protocol needs, and apply masks and filters to the copy.
+
+Apache Iceberg in open-source Spark can also [tag each table](https://iceberg.apache.org/docs/latest/branching/) (`ALTER TABLE ... CREATE TAG`) and copy from the tag with `VERSION AS OF`. Do not plan on that elsewhere: Databricks states that [branching and tagging are not supported](https://docs.databricks.com/aws/en/iceberg/), and Snowflake [does not support creating Iceberg tags from external engines](https://docs.snowflake.com/en/user-guide/tables-iceberg).
+
+Two traps. Copies and tags are per table, so **pause the CDM load while taking them** or the tables will not be consistent with each other. And table history is not an archive: Databricks [advises against using it as one](https://docs.databricks.com/aws/en/delta/history). Deleted files are kept 7 days by default, and recent runtimes block time travel beyond that setting.
 
 At output, suppress small cells. The CMS rule for its data is that [no cell of 1 to 10 may be shown](https://resdac.org/articles/cms-cell-size-suppression-policy); some OHDSI packages default to 5, so set the value from your data use agreement:
 
@@ -138,7 +143,7 @@ Masking one cell is not enough when a total lets the reader subtract it back; su
 *Context:* raw files, images and ML alongside SQL. *Decision:* open table format over object storage. *Alternatives:* load everything into a warehouse. *Consequences:* one durable copy and replay from raw; you own compaction, layout and more governance surface. A SQL-only team with structured sources should choose the warehouse.
 
 **ADR-3: materialised study schemas.**
-*Context:* NFR-3 over years. *Decision:* copy the tagged tables into a read-only schema per study. *Alternatives:* tags alone (cheaper, but the package's SQL must be rewritten to read a version); time travel (expires). *Consequences:* storage grows with every study; any engine can re-run it.
+*Context:* NFR-3 over years. *Decision:* copy the CDM and vocabulary tables of one release into a read-only schema per study. *Alternatives:* tags alone (cheaper, but the package's SQL must be rewritten to read a version); time travel (expires). *Consequences:* storage grows with every study; any engine can re-run it.
 
 **ADR-4: move analysis to data for partners.**
 *Context:* NFR-5. *Decision:* partners' code runs here, or ours runs there, and only reviewed aggregates leave. *Alternatives:* pooled de-identified extract. *Consequences:* slower iteration; lower disclosure risk. A clean room controls which code runs; it does not supply the legal basis.
@@ -186,7 +191,7 @@ The query count assumes 40 analysts running 20 queries on each of 21 days. Layou
 [`hls-lakehouse-rwd`](https://github.com/anothernoise/hls-lakehouse-rwd) is a scaffold (build-out planned), not a working lab. Use this exercise; the [OMOP on cloud](../05-data-platforms/01-omop-on-cloud.md) exercise gives you a loaded local CDM first.
 
 1. Write a manifest like the one above for a study on your Synthea CDM, with real version strings from `cdm_source`.
-2. Copy `person` and `condition_occurrence` into a study schema, change the live tables, and show that the study counts do not move.
+2. Copy `person`, `condition_occurrence`, `concept` and `concept_ancestor` into a study schema, change the live tables, and show that the study counts do not move.
 3. Run the suppression query with 5 and with 11 and record which cells disappear. Construct one case where a total reveals a suppressed cell.
 4. List what you would lose if the gold schema were dropped now, and how you would rebuild each item.
 
@@ -201,7 +206,7 @@ The query count assumes 40 analysts running 20 queries on each of 21 days. Layou
 ## Check yourself
 
 1. Why is table time travel not a reproducibility mechanism?
-2. Why must the CDM load pause while tables are tagged?
+2. Why must the CDM load pause while the study snapshot is taken?
 3. Which four artifacts cannot be rebuilt from raw data and code?
 4. Why does suppressing one small cell sometimes fail to protect it?
 5. In the cost model, what changes the bill more: storage tier or query layout?

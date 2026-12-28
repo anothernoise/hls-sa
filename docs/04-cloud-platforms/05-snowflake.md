@@ -1,6 +1,6 @@
 # Snowflake for HLS
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -66,6 +66,8 @@ ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'DISABLED';
 
 The options run from `ANY_REGION` (broadest model choice) through cloud- and geography-scoped values such as `AWS_US` or `AZURE_EU`, to `DISABLED`. The trade-off is direct: `DISABLED` gives the strictest residency posture and limits you to the models deployed in your region. Snowflake states that during cross-region inference no customer data is stored in the processing region and that traffic between different cloud providers crosses the public internet under mutual TLS. Whether that is acceptable is a decision for your privacy officer and your residency rules (see [GDPR and data residency](../03-compliance/03-gdpr-residency.md)), not a default to inherit.
 
+Before you set `DISABLED`, check that the functions you need run natively in the home region. As of December 2026 `AI_REDACT` is [listed as native](https://docs.snowflake.com/en/user-guide/snowflake-cortex/aisql-regional-availability) only in a few US and European regions on AWS and Azure, and in no Asia-Pacific region. Elsewhere, step 3 fails with cross-region inference disabled.
+
 **2. Mask identifiers by role.**
 
 ```sql
@@ -84,11 +86,25 @@ With tag-based masking you attach the policy to a tag once (`ALTER TAG phi SET M
 **3. Redact free text before it is used downstream.**
 
 ```sql
-CREATE OR REPLACE TABLE research.note_redacted AS
+-- Still PHI: keep the output in the PHI schema until de-identification is validated
+CREATE OR REPLACE TABLE clinical.note_redacted AS
 SELECT note_id, AI_REDACT(note_text) AS note_text_redacted
 FROM clinical.note
-WHERE LENGTH(note_text) < 3000;   -- output is capped at 1,024 tokens; chunk longer notes
+WHERE LENGTH(note_text) < 3000;   -- rough guard for the 1,024-token output cap
+
+-- Notes not redacted are listed, never silently dropped
+CREATE OR REPLACE TABLE clinical.note_redaction_exceptions AS
+SELECT note_id, LENGTH(note_text) AS characters
+FROM clinical.note
+WHERE note_text IS NULL OR LENGTH(note_text) >= 3000;
+
+-- Reconcile: redacted + exceptions must equal source_notes
+SELECT (SELECT COUNT(*) FROM clinical.note)                      AS source_notes,
+       (SELECT COUNT(*) FROM clinical.note_redacted)             AS redacted,
+       (SELECT COUNT(*) FROM clinical.note_redaction_exceptions) AS exceptions;
 ```
+
+Deal with the exceptions before a study uses the redacted table: silently dropping long notes biases the sample towards patients with short ones. Split long notes with [`SPLIT_TEXT_RECURSIVE_CHARACTER`](https://docs.snowflake.com/en/sql-reference/functions/split_text_recursive_character-snowflake-cortex), redact each chunk and reassemble them in order, or record the exclusion in the study protocol.
 
 **4. Share aggregates, not rows.** For a partner share, put an aggregation policy on the shared table so every query must aggregate at least a minimum number of rows per group; Snowflake combines groups that fall below the minimum. This is the same idea as small-cell suppression in public health reporting.
 

@@ -1,6 +1,6 @@
 # MLOps & model governance
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -55,18 +55,25 @@ training_data:
   period: 2022-01-01..2024-12-31
   cohort_query_commit: 9f3c2e1
 code_commit: 41ab7d0
+developer: "In-house clinical data science team; funded from the operating budget"
+operating_point: {threshold: 0.22, validated_alert_rate: 0.14}   # illustrative values
 validation:
   temporal_holdout: 2025-01-01..2025-12-31
+  external: none            # one health system only; say so rather than omit it
+  metrics: {auroc: 0.74, calibration_slope: 0.97, ppv_at_threshold: 0.31}
+  tolerances: {subgroup_calibration_slope: [0.85, 1.15], alert_rate_margin: 0.03}
   report: s3://ml-evidence/readmit-30d/v7/validation.html
   subgroups_reviewed: [age_band, sex, race_ethnicity, payer, language]
 approvals:
   clinical_owner: "Chief of Hospital Medicine, 2026-11-18"
   ai_governance_committee: "minute 2026-11-25/4"
+fairness_process: "Race and ethnicity excluded as inputs; subgroup results reviewed at each release"
+update_schedule: "Recalibration reviewed quarterly; full re-validation yearly"
 monitoring_plan: monitoring/readmit-30d.yaml
 rollback_to: 6
 ```
 
-The promotion gate is a script in the deployment pipeline, not a meeting. It fails closed if any field above is empty, if a subgroup's calibration is outside the tolerance the committee set, or if the silent-mode alert rate differs from the validation estimate by more than the agreed margin. Only then does it move the alias:
+The promotion gate is a script in the deployment pipeline, not a meeting. It fails closed if any field above is empty, if a subgroup's calibration is outside `tolerances`, or if the silent-mode alert rate differs from `validated_alert_rate` by more than `alert_rate_margin`. Only then does it move the alias:
 
 ```python
 from mlflow import MlflowClient
@@ -147,7 +154,7 @@ Most clinical models are not FDA devices, but many ship inside certified health 
 
 1. **Transparency moved from certification to contract.** Nothing in certification now obliges an EHR vendor to hand over intended use, training-data description or subgroup performance. ONC's own response to comments encourages customers to ask developers for it, and says risk management of supplied models may still be considered best practice. Put the request in procurement.
 2. **Other duties did not go away.** Under 45 CFR 92.210 (the Section 1557 nondiscrimination rule), covered entities must make reasonable efforts to identify patient-care decision support tools that use race, sex, age and similar variables, and to mitigate discrimination risk. FDA device rules, the [EU AI Act](./06-eu-ai-act.md) and US state laws are unaffected.
-3. **Keep the model card anyway.** The registry record above already holds nearly everything the 31 attributes asked for. The removed regulatory text remains a reasonable field list, and the Coalition for Health AI's Applied Model Card (a draft template and JSON schema, built to align with HTI-1) is a voluntary format you can ask vendors to fill in. Your governance committee, not the bedside clinician, is its reader.
+3. **Keep the model card anyway.** The registry record above covers the core of what the 31 attributes asked for (intended and out-of-scope use, data, fairness process, validation, performance, monitoring, updates) but not every item. The removed regulatory text remains a reasonable field list to complete it from, and the Coalition for Health AI's Applied Model Card (a draft template and JSON schema, built to align with HTI-1) is a voluntary format you can ask vendors to fill in. Your governance committee, not the bedside clinician, is its reader.
 
 ## Lab
 

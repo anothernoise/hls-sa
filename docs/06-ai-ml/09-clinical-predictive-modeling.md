@@ -1,6 +1,6 @@
 # Machine learning on clinical data: predictive modeling in practice
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -62,8 +62,29 @@ Most clinical ML failures are label failures, not algorithm failures.
   performance, because at prediction time they don't exist yet.
 - **The fix is a prediction-time discipline**: for every feature, ask *would this value be
   available, with this value, at the moment the model actually runs?* Anything else is leakage.
+- **Patient overlap is leakage too.** Repeat admissions put the same person in training and
+  test, and the model can recognise the patient rather than learn the risk. Assign all of a
+  patient's encounters to one side (for example with scikit-learn's `GroupKFold` or
+  `GroupShuffleSplit` on patient ID), including inside cross-validation.
 - **Proxy labels carry bias** — see [AI risk & mitigation](./08-ai-risk-mitigation.md) for why
   choosing cost as a stand-in for need embedded racial bias in a widely deployed algorithm.
+
+### Censoring and competing risks
+
+A binary label assumes you know what happened to everyone by the end of the horizon. Often you
+do not. A patient who transfers, changes insurer or is readmitted elsewhere is **censored**;
+counting them as "no event" understates risk, and dropping them biases the cohort if those
+lost differ from those followed. Death is a **competing risk**: a patient who dies on day 10
+cannot be readmitted on day 20, and labelling them "not readmitted" teaches the model that
+some of the sickest patients are low-risk.
+
+Decide before modelling. For a fixed horizon with little, roughly random loss, a binary
+outcome is workable if you report how many were censored. When follow-up varies or time
+matters, use a time-to-event model (Cox regression, discrete-time or survival forests), or
+weight complete cases by the inverse probability of censoring. For competing events, model
+cumulative incidence (a cause-specific or Fine-Gray approach) or predict a composite such as
+death or readmission if that is the decision being supported. A Kaplan-Meier estimate that
+treats death as censoring overstates the incidence of the other event.
 
 ## 3. Features from clinical data
 
@@ -103,6 +124,10 @@ A random train/test split is the wrong default for clinical data, because deploy
 | **Temporal validation** | Train on earlier period, test on later — does it survive practice change? | Always |
 | **External / multi-site** | Does it survive a different population and coding practice? | Before any deployment beyond the development site |
 
+A temporal split does not by itself separate patients: someone admitted in both periods is in
+both sets. Exclude returning patients from the test set, or report new and returning patients
+separately. In external validation, check for patients shared between sites.
+
 The [Wong et al. sepsis validation](./08-ai-risk-mitigation.md) is the cautionary case: internally
 reported AUC in the 0.76–0.83 range, externally measured at **0.63** with **33% sensitivity**.
 Vendor-reported performance is a hypothesis about your site, never a result.
@@ -132,6 +157,8 @@ over-reported at the expense of everything that determines clinical usefulness:
   class imbalance and can favour improvements in subgroups where the outcome is more frequent,
   which can widen disparities. Both are summaries over thresholds you will never use; the
   decision is made at one.
+- **Subgroup performance** — stratified by age, sex, race/ethnicity, and site. A release gate, per
+  [AI risk & mitigation](./08-ai-risk-mitigation.md), not a follow-up study.
 
 ### Worked example: what a 2% outcome does to an alert
 
@@ -161,8 +188,6 @@ The same model at the same operating point is worth using if the response is che
 re-check: about 5 net true positives per 1,000 patients) and worse than doing nothing if the
 response is costly enough that clinicians would only act at 20% risk. That is a conversation
 about the intervention, not about the model — and no AUROC will surface it.
-- **Subgroup performance** — stratified by age, sex, race/ethnicity, and site. A release gate, per
-  [AI risk & mitigation](./08-ai-risk-mitigation.md), not a follow-up study.
 
 **On class imbalance:** resist aggressive resampling as a reflex. Oversampling and class weighting
 distort predicted probabilities and therefore **break calibration** — often trading the metric that
@@ -247,7 +272,8 @@ from sklearn.linear_model import LogisticRegression
 
 # p: original model's predicted risks at the new site; y: observed outcomes (0/1)
 lp = np.log(p / (1 - p)).reshape(-1, 1)           # logit of the original prediction
-recal = LogisticRegression(penalty=None).fit(lp, y)   # scikit-learn 1.2 or later
+recal = LogisticRegression(alpha=0).fit(lp, y)    # no penalty; scikit-learn 1.10 or later
+                                                  # (1.8-1.9: C=np.inf)
 slope, intercept = recal.coef_[0, 0], recal.intercept_[0]
 p_site = recal.predict_proba(lp)[:, 1]            # recalibrated risk for this site
 ```

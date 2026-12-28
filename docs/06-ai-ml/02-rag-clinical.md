@@ -1,6 +1,6 @@
 # RAG over clinical corpora
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -80,6 +80,10 @@ WITH allowed AS (
                 WHERE a.doc_id = c.doc_id
                   AND a.principal_id = ANY($2)) -- caller's user and role ids
 ),
+terms AS (                                     -- OR the question's words together
+  SELECT replace(plainto_tsquery('english', $5)::text,
+                 '&', '|')::tsquery AS q
+),
 vec AS (
   SELECT chunk_id, row_number() OVER (ORDER BY embedding <=> $4) AS r
   FROM allowed ORDER BY embedding <=> $4 LIMIT 50
@@ -87,7 +91,7 @@ vec AS (
 kw AS (
   SELECT chunk_id,
          row_number() OVER (ORDER BY ts_rank_cd(body_tsv, q) DESC) AS r
-  FROM allowed, plainto_tsquery('english', $5) AS q
+  FROM allowed, terms
   WHERE body_tsv @@ q
   ORDER BY ts_rank_cd(body_tsv, q) DESC LIMIT 50
 )
@@ -98,7 +102,23 @@ ORDER BY rrf_score DESC
 LIMIT 8;
 ```
 
-`$1` and `$2` come from the authenticated session, never from the model or the prompt. Test how your approximate vector index behaves under selective filters; some return fewer rows than requested.
+`$1` and `$2` come from the authenticated session, never from the model or the prompt.
+
+- **The keyword leg needs OR.** [`plainto_tsquery`](https://www.postgresql.org/docs/current/textsearch-controls.html) alone requires every surviving word to be present, so "Why was this patient's apixaban dose reduced?" matches only a chunk that contains *patient*, *apixaban*, *dose* and *reduced* together, and the keyword leg often returns nothing. The `terms` step matches any of them and lets the ranking sort it out. `ts_rank_cd` is not BM25 (it does not weigh rare terms more heavily); use a BM25 extension or a search engine if you need that.
+- **The search is deliberately exact.** `allowed` is referenced twice, so PostgreSQL materialises it and compares vectors over that patient's permitted rows only, without an HNSW or IVFFlat index. That is the right trade for one chart: index the filter columns.
+
+For a large guideline or literature corpus, let the approximate index drive the scan instead, with an HNSW index on `embedding vector_cosine_ops`:
+
+```sql
+SET hnsw.iterative_scan = strict_order;   -- pgvector 0.8; on by default from 1.0
+SELECT chunk_id
+FROM guideline_chunk
+WHERE status = 'current'
+ORDER BY embedding <=> $1
+LIMIT 50;
+```
+
+With approximate indexes the filter is applied as the index is scanned, so a selective filter can still return fewer rows than requested, even with [iterative scans](https://github.com/pgvector/pgvector#filtering). Test it, and consider partial indexes or partitioning.
 
 ## Architecture choices
 
@@ -153,15 +173,95 @@ For anything that informs care, a clinician reviews the answer with its sources 
 
 ## Lab
 
-[`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) is a working, general-purpose RAG starter: FastAPI service, grounded answers with citations, an adapter for Google's RAG Engine with Gemini, an offline fake backend, a small golden set and Terraform. Its bundled sample profile is not clinical, so the lab is to make it one, offline, with no cloud account and no real patient data.
+[`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) is a general-purpose RAG starter: FastAPI service, grounded answers with citations, an adapter for Google's RAG Engine with Gemini, an offline fake backend and Terraform. Its sample content is about real estate, so the lab gives it a small clinical-operations corpus and an evaluation, offline, with no cloud account and no patient data. You need git, make and [uv](https://docs.astral.sh/uv/). The steps were run against commit `7f42e0d`.
 
-1. Clone it and run `make setup`, `make test` and `make run`; query `localhost:8080/query`.
-2. Create a small corpus from a public clinical guideline or policy (10-20 sections) in the shape of `examples/sample_docs.json`, ingest it through `POST /ingest`, and ask five questions.
-3. Extend `eval/golden_set.jsonl` with ten cases: seven answerable (label the relevant chunks), three unanswerable. Run `RAGONGCP_BACKEND=fake uv run python scripts/eval.py`.
-4. Compute retrieval recall at k, citation precision and the abstention rate by hand for your cases, as in the worked case.
-5. Add a superseded version of one section to the corpus and observe which version is retrieved. Propose the metadata filter that fixes it.
+Three things explain why the lab uses its own script. The fake backend holds documents in memory, so a second process never sees what you sent to a running API. `POST /ingest` reads the text from `metadata.text` and silently ignores a top-level `text` field, which is the shape of `examples/sample_docs.json`. And `scripts/eval.py` asks real-estate questions of the built-in documents and computes no recall.
 
-The harness-building steps (deterministic scorers, CI gate) continue in the lab of [the GenAI app stack](./10-genai-app-stack.md).
+**1. Set up.**
+
+```bash
+git clone https://github.com/anothernoise/RAGonGCP && cd RAGonGCP
+make setup && make test
+```
+
+**2. Save this as `scripts/clinical_lab.py`.**
+
+```python
+"""Offline clinical RAG lab: corpus, retrieval and scoring in one process."""
+from ragongcp.adapters.fake import FakeBackend
+from ragongcp.domain.models import Document
+from ragongcp.generation.echo import EchoGenerator
+from ragongcp.pipeline.rag_service import RagService
+
+K = 3
+
+# Synthetic policy text for a fictional hospital. Not clinical guidance.
+CORPUS = [  # (id, status, text)
+    ("critical-v2", "current", "Critical laboratory results are telephoned to the ordering clinician within 30 minutes and read back."),
+    ("critical-v1", "superseded", "Critical laboratory results are telephoned to the ordering clinician within 60 minutes."),
+    ("verbal-orders", "current", "Verbal orders are accepted only in emergencies and are signed by the prescriber within 24 hours."),
+    ("interpreter", "current", "A qualified interpreter is offered for consent discussions. Family members do not interpret consent."),
+    ("falls", "current", "Fall risk is reassessed on admission, after transfer between units and after any fall."),
+    ("discharge", "current", "The discharge summary is sent to the primary care provider within 48 hours of discharge."),
+    ("identity", "current", "Staff confirm two patient identifiers before giving medication or collecting a specimen."),
+]
+
+CASES = [  # (question, ids of the chunks that answer it; empty = unanswerable)
+    ("How quickly are critical laboratory results telephoned?", {"critical-v2"}),
+    ("Who signs verbal orders and by when?", {"verbal-orders"}),
+    ("Can family members interpret a consent discussion?", {"interpreter"}),
+    ("When is fall risk reassessed?", {"falls"}),
+    ("When is the discharge summary sent to primary care?", {"discharge"}),
+    ("How many identifiers are checked before collecting a specimen?", {"identity"}),
+    ("Are verbal orders allowed outside emergencies?", {"verbal-orders"}),
+    ("What is the visitor parking rate on weekends?", set()),
+    ("Which antibiotic is first choice for cellulitis?", set()),
+    ("How is annual leave requested?", set()),
+]
+
+
+def run(corpus):
+    docs = [Document(uri=i, title=i, metadata={"text": t, "status": s}) for i, s, t in corpus]
+    # seed= replaces the repo's built-in real-estate documents.
+    service = RagService(FakeBackend(top_k=K, seed=docs), EchoGenerator())
+    return [(q, gold, service.query(q).chunks) for q, gold in CASES]
+
+
+def report(name, corpus):
+    results = run(corpus)
+    answerable = [r for r in results if r[1]]
+    unanswerable = [r for r in results if not r[1]]
+    recall = sum(len(g & {c.source_uri for c in ch}) / len(g) for _, g, ch in answerable)
+    precision = sum(sum(c.source_uri in g for c in ch) / K for _, g, ch in answerable)
+    print(f"\n== {name}: recall@{K} {recall / len(answerable):.2f}, "
+          f"precision@{K} {precision / len(answerable):.2f}")
+    for q, _, chunks in results:
+        hits = ", ".join(f"{c.source_uri} {c.score:.2f}" for c in chunks)
+        print(f"  {q}\n      {hits}")
+    for threshold in (0.00, 0.05, 0.10, 0.20):
+        # Abstain when even the best chunk scores no higher than the threshold.
+        abstained = sum(ch[0].score <= threshold for _, _, ch in unanswerable)
+        refused = sum(ch[0].score <= threshold for _, _, ch in answerable)
+        print(f"  threshold {threshold:.2f}: abstained {abstained}/{len(unanswerable)} unanswerable, "
+              f"wrongly refused {refused}/{len(answerable)} answerable")
+
+
+if __name__ == "__main__":
+    report("all versions", CORPUS)
+    report("current only", [row for row in CORPUS if row[1] == "current"])
+```
+
+**3. Run it** with `uv run python scripts/clinical_lab.py` and explain what you see.
+
+- Recall@3 is 1.00 and precision@3 is 0.33: each answerable question has one relevant chunk among three slots, and fewer than three are returned when nothing else shares a word.
+- With all versions indexed, the superseded 60-minute policy scores 0.31 and outranks the current 30-minute one at 0.25. Recall stays perfect while the first passage is wrong. The second run filters on `status` before ranking.
+- A threshold of 0.00 abstains on 1 of the 3 unanswerable questions, 0.10 on all 3 with no false refusals, and 0.20 also refuses 4 of the 7 answerable ones.
+
+**4. Score citations by hand.** The echo generator copies passages, so its citations support its text by construction and measuring them proves nothing. For one question, write a three or four sentence answer with `[n]` markers against the retrieved chunks, include one unsupported claim, and compute groundedness, citation precision and citation recall as in the worked case.
+
+**5. Make it yours.** Replace `CORPUS` and `CASES` with 10-20 sections from a public clinical guideline, with at least one negated case. Choose the threshold again, then confirm it on questions you did not use to choose it.
+
+The fake backend ranks by word overlap, so these scores say nothing about a production retriever; what carries over is the harness. The deterministic scorers and CI gate continue in the lab of [the GenAI app stack](./10-genai-app-stack.md).
 
 ## Design guidance
 

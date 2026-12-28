@@ -175,8 +175,12 @@ It is a weaker fit when the customer wants a turnkey clinical NLP API (AWS and A
 The [`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) repository is public and runnable. It is a general RAG starter, so the exercise is to adapt it to a clinical corpus.
 
 1. Clone it and run the offline path from its README (`make setup`, `make test`, `make run`); no Google Cloud project is needed.
-2. Replace the sample documents with ten to twenty public clinical-guideline excerpts or synthetic discharge summaries. Do not use real patient data.
-3. Write ten questions with expected source passages and run the repository's evaluation script against them. Record how many answers cite the correct passage.
+2. Follow the offline lab in [clinical RAG](../06-ai-ml/02-rag-clinical.md): it builds a small synthetic
+   clinical-operations corpus and scores retrieval in one process. Do not use the repository's
+   `scripts/eval.py` for this: it asks real-estate questions of the built-in documents and computes no
+   retrieval hit rate. Do not use real patient data.
+3. Replace the lab's corpus and cases with your own ten to twenty public guideline excerpts and ten
+   questions, and record how often the expected passage is retrieved.
 4. Optional, with a Google Cloud project: deploy with the included Terraform, enable Data Access audit logs, and confirm a query appears in the logs.
 
 Success criterion: you can state the retrieval hit rate on your ten questions and name one failure you would fix before showing it to a clinician.

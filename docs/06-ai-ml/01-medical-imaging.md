@@ -1,6 +1,6 @@
 # Medical imaging AI
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -15,6 +15,8 @@ After this chapter you will be able to:
 ## The opportunity and the constraint
 
 Medical imaging (radiology, pathology, ophthalmology, cardiology) is the most mature clinical AI domain. On FDA's public list of AI-enabled medical devices, as updated on 9 December 2026, 1,295 of the 1,709 entries (about 76%) have Radiology as the lead review panel. The data is [DICOM](../02-interoperability/02-dicom-imaging.md), the models are deep neural networks, and two constraints shape every design: software that informs diagnosis is usually a regulated [medical device](./05-fda-samd.md), and it is only used if its output appears inside the radiologist's existing tools (PACS, worklist, reporting system).
+
+The pipeline and validation below are written for radiology. Digital pathology shares the principles but not the mechanics: whole-slide images are gigapixel files that are processed as tiles and aggregated to a slide-level result, stain and scanner variation take the place of modality and protocol differences, and the viewer is a pathology image management system rather than a radiology PACS.
 
 ```mermaid
 flowchart TB
@@ -95,7 +97,7 @@ Design consequences: this is acceptable for *prioritization*, where a radiologis
 
 ## Regulatory reality
 
-Imaging AI that informs diagnosis is typically [SaMD](./05-fda-samd.md). Triage, detection and diagnosis aids are different intended uses with different evidence expectations. Design for the regulated path from the start: fix the intended use, lock the model or manage change through a PCCP, keep the audit log, and plan the validation evidence. A research prototype and a cleared product are different builds. FDA's list does not yet tag devices built on foundation models; the agency says it will explore how to identify them.
+Imaging AI that informs diagnosis is typically [SaMD](./05-fda-samd.md). Triage, detection and diagnosis aids are different intended uses with different evidence expectations. Design for the regulated path from the start: fix the intended use, lock the model or manage change through a PCCP, keep the audit log, and plan the validation evidence. A research prototype and a cleared product are different builds. That is the US view: in the EU such software is regulated under the MDR, and if it needs a notified body it is also high-risk under the [EU AI Act](./06-eu-ai-act.md). FDA's list does not yet tag devices built on foundation models; the agency says it will explore how to identify them.
 
 ## Lab
 
@@ -127,7 +129,7 @@ Imaging AI that informs diagnosis is typically [SaMD](./05-fda-samd.md). Triage,
 
 ## Further reading
 
-- [FDA list of AI-enabled medical devices](https://www.fda.gov/medical-devices/software-medical-device-samd/artificial-intelligence-and-machine-learning-aiml-enabled-medical-devices) (FDA now titles the list "SI-enabled")
+- [FDA list of AI-enabled medical devices](https://www.fda.gov/medical-devices/software-medical-device-samd/artificial-intelligence-and-machine-learning-aiml-enabled-medical-devices) (FDA now titles the list "SI-enabled": "Super Intelligence" is the term federal agencies use for AI under Executive Order 14434)
 - [IHE AI Results (AIR) profile](https://wiki.ihe.net/index.php/AI_Results) · [AIR supplement (PDF)](https://www.ihe.net/uploadedFiles/Documents/Radiology/IHE_RAD_Suppl_AIR.pdf) · [AI Workflow for Imaging supplement (PDF)](https://www.ihe.net/uploadedFiles/Documents/Radiology/IHE_RAD_Suppl_AIW-I.pdf)
 - [MONAI](https://github.com/Project-MONAI/MONAI) · [MONAI Deploy](https://project-monai.github.io/deploy.html) · [MONAI tutorials](https://github.com/Project-MONAI/tutorials)
 - [nnU-Net (Isensee et al., Nature Methods 2021)](https://doi.org/10.1038/s41592-020-01008-z) · [TotalSegmentator (Wasserthal et al., 2023)](https://pmc.ncbi.nlm.nih.gov/articles/PMC10546353/)

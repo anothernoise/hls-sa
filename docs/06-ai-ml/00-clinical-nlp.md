@@ -1,6 +1,6 @@
 # Clinical NLP
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -42,7 +42,7 @@ flowchart TB
 1. **Ingest.** Pull notes with their metadata (patient, encounter, author, note type, date) from the EHR as FHIR `DocumentReference` resources or from the warehouse. Keep the original text immutable; every later offset points into it.
 2. **Pre-process.** Detect sections and split sentences with a clinical splitter. General-purpose splitters break on "Dr." and on lab values.
 3. **Recognize entities.** Find mentions and their type (condition, medication, test, procedure, anatomy).
-4. **Assign assertion attributes.** For each mention decide: present, negated or uncertain; patient or someone else; current, past or hypothetical. The rule-based ConText algorithm is the classic method; managed services and LLMs return equivalent attributes.
+4. **Assign assertion attributes.** For each mention decide: present, negated or uncertain; patient or someone else; current, past or hypothetical. The rule-based ConText algorithm is the classic method; managed services and LLMs return equivalent attributes. Where the use case needs it, also extract relations and attach them to the mention: drug to dose, route and frequency; finding to anatomy and laterality; test to result.
 5. **Normalize.** Link each mention to a concept in SNOMED CT, RxNorm, LOINC or ICD-10-CM, then validate the code against a terminology service. Never trust a code that has not been looked up.
 6. **Write with provenance.** Store the concept, the assertion attributes, the character offsets, a text snippet and the name and version of the NLP system. In OMOP this is the `NOTE_NLP` table; in FHIR, a resource plus a `Provenance` that points back to the `DocumentReference`.
 7. **Review and measure.** Sample outputs for human review continuously, not only at launch.
@@ -119,7 +119,7 @@ A cohort query that forgets `term_exists = 'Y'` would give this patient pneumoni
 - **Evaluate the downstream use.** If the purpose is a cohort, measure cohort-level sensitivity and positive predictive value against chart review.
 - **Keep measuring.** New templates, a new EHR version or an ambient-scribe rollout change the text. Re-sample on a schedule.
 
-A worked calculation: the gold standard holds 200 condition mentions. The system returns 190, of which 171 are correct. Precision is 171 / 190 = 0.90; recall is 171 / 200 = 0.855; F1 is 0.877. That looks healthy. But 40 of the gold mentions are negated and the system marked only 30 of them as negated, so 10 absent conditions were recorded as present. Report that number on its own line, because in a registry it means ten false diagnoses.
+A worked calculation: the gold standard holds 200 condition mentions. The system returns 190, of which 171 are correct. Precision is 171 / 190 = 0.90; recall is 171 / 200 = 0.855; F1 is 0.877. That looks healthy. But suppose 40 of the gold mentions are negated, the system found all 40, and it marked only 30 as negated and the other 10 as present. Ten absent conditions were recorded as present. Report that number on its own line, because in a registry it means ten false diagnoses.
 
 ## Ambient documentation changes the input
 

@@ -1,6 +1,6 @@
 # Agentic AI
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -38,6 +38,8 @@ flowchart TB
 - **State and memory.** Task state lives in the orchestrator, scoped to one user and one patient, and is discarded or archived when the task ends. Long-lived memory shared across patients is a leak waiting to happen.
 - **Models.** A managed model under a BAA or a self-hosted one ([NIM](../04-cloud-platforms/07-nvidia.md)); see [the GenAI app stack](./10-genai-app-stack.md) for the gateway around it.
 
+**One agent or several?** Start with one. Splitting work among agents adds handoffs that each need their own evaluation and audit, and errors compound across them. It can be justified when parts of a task need different tools, permissions or owners, such as a chart-reading agent with no write tools feeding a separate drafting agent, or a payer's agent run by another organisation and reached over an agent-to-agent protocol such as [A2A](https://a2a-protocol.org/). Identity must not widen at a handoff: the receiving agent gets a delegated token for the same user and patient with no more than the scopes it needs (OAuth 2.0 token exchange, [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693), is one way), its input is treated as untrusted, and the audit record keeps the run ID and the chain of agents that acted.
+
 ## Levels of autonomy
 
 Decide autonomy per action, not per agent. This chapter uses four levels:
@@ -59,7 +61,7 @@ A clinic nurse asks the agent to prepare the payer's documentation for a lumbar-
 | --- | --- | --- | --- |
 | 1 | `get_coverage_requirements(service="MRI lumbar spine")` | Allowed, read | Six weeks of conservative therapy and a documented neurological exam are required |
 | 2 | `search_notes(since="2026-09-01")` | Allowed, `patient/DocumentReference.rs`, patient bound from launch | Four notes |
-| 3 | `search_service_requests(category="physical therapy")` | Allowed, `patient/ServiceRequest.rs` | One referral, eight attended sessions |
+| 3 | `search_service_requests(category="physical therapy")` and `search_procedures(category="physical therapy")` | Allowed, `patient/ServiceRequest.rs` and `patient/Procedure.rs` | One referral (the order); eight attended sessions, recorded here as `Procedure` resources |
 | 4 | `search_notes(patient="Patient/9912")` | **Denied**: tool has no patient parameter; attempt logged | The model had read an instruction embedded in a scanned letter |
 | 5 | `draft_packet(evidence=[...])` | Allowed as draft, level 1 | Unsigned `DocumentReference` with each statement linked to its source note |
 | 6 | (human) | Nurse reviews, corrects one date, signs; staff submit through the payer API | Agent never submits |
@@ -74,6 +76,8 @@ Each step writes one audit record:
  "scope": "patient/DocumentReference.rs", "decision": "allowed",
  "result_count": 4, "model_version": "pinned-model-2026-10"}
 ```
+
+Step 3 needs both searches: a [`ServiceRequest`](https://hl7.org/fhir/R4/servicerequest.html) records that therapy was ordered, not that the patient attended. Where a site records attendance as encounters or only in notes, the tool and scope must follow it, and an agent that finds only the order must report attendance as unknown.
 
 Three design points carry the example. The denial at step 4 came from the tool's shape and the gate, not from the model noticing an attack. The agent's output is a draft with citations, so the nurse checks evidence instead of re-doing the work. And submission, the step with financial and care consequences, is a human action.
 

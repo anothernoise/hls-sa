@@ -1,6 +1,6 @@
 # AI risk & mitigation in healthcare
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -9,6 +9,7 @@ After this chapter you will be able to:
 - Use the NIST AI Risk Management Framework's four functions to structure health-AI risk work.
 - Name the specific ways clinical AI fails, and the concrete architectural mitigation for each.
 - Recognize proxy-variable bias and distribution shift in a real system before they cause harm.
+- Run an AI incident from detection through containment, patient lookback and reporting.
 
 ## The substance behind the risk file
 
@@ -48,6 +49,16 @@ For an SA, the practical value is that **Govern/Map/Measure/Manage maps cleanly 
 already owe** — Map produces the intended use statement and risk file, Measure produces the
 validation plan and subgroup results, Manage produces the post-market monitoring plan and
 change-control package.
+
+### What a governance committee will ask about besides NIST
+
+| Framework | What it is | How it fits |
+| --- | --- | --- |
+| [**ISO/IEC 42001:2023**](https://www.iso.org/standard/81230.html) | Certifiable management-system standard for AI | The organisational wrapper around Govern: policy, roles, internal audit, continual improvement |
+| [**ISO/IEC 23894:2023**](https://www.iso.org/standard/77304.html) | Guidance on AI risk management, building on ISO 31000; not a certification standard | An alternative or companion vocabulary to Map, Measure and Manage. It does not replace ISO 14971 for a medical device |
+| [**Joint Commission and CHAI guidance**](https://digitalassets.jointcommission.org/api/public/content/dcfcf4f1a0cc45cdb526b3cb034c68c2) on the Responsible Use of AI in Healthcare (September 2025) | Voluntary guidance for healthcare organisations in seven elements: governance; patient privacy and transparency; data security and use; ongoing quality monitoring; voluntary, blinded safety-event reporting; risk and bias assessment; education and training | The closest thing to a hospital-facing checklist. The Joint Commission has since launched a voluntary certification |
+
+Map one set of controls to all of them rather than running a programme per framework.
 
 ## The health-AI risk taxonomy
 
@@ -116,6 +127,64 @@ Beyond the table above, LLM-based clinical systems add failure modes with no cla
   single-run validation proves less than it does for a deterministic model; evaluate distributions
   of behavior, and pin versions.
 
+## AI incident response
+
+Monitoring only helps if someone can act on it. An AI incident is any event where a model or
+LLM system contributed, or nearly contributed, to harm: an unsafe recommendation, a sharp
+performance drop after an update, biased output, another patient's data in an answer, or a
+successful injection. The Joint Commission and CHAI guidance advises treating these like
+patient-safety events and capturing them in the incident system the organisation already has.
+In NIST terms this is part of Manage (subcategory 4.3).
+
+```mermaid
+flowchart LR
+  Detect["Detect:<br/>monitor, clinician report,<br/>vendor notice"] --> Triage["Triage:<br/>assign severity and owner"]
+  Triage --> Contain["Contain:<br/>disable, roll back<br/>or restrict"]
+  Contain --> Lookback["Look back:<br/>find and review<br/>affected patients"]
+  Lookback --> Report["Report and<br/>communicate"]
+  Report --> Restore["Fix, re-validate,<br/>re-enable"]
+  Restore --> Learn["Add to regression set<br/>and risk file"]
+```
+
+Agree severity levels before the first incident. The timings below are a starting point for a
+governance committee, not a standard:
+
+| Severity | Example | Containment |
+| --- | --- | --- |
+| **1** | Patient harmed or at immediate risk; PHI shown to the wrong person | Switch off at once; safety officer and privacy officer paged |
+| **2** | Wrong output that could cause harm, not yet acted on; large calibration or alert-volume shift | Same day: roll back, or restrict to silent mode or the unaffected sites |
+| **3** | Defect with no plausible patient effect | Fix through normal change control; record it |
+
+**Containment is a design feature.** Provide a switch that the on-call clinical safety owner
+can use without a deployment, a previous model version that still runs, and a written manual
+workflow for when the tool is off. Show in the interface that it is off, so that silence is
+not read as "low risk". Test all of this in a drill.
+
+**Preserve, then look back.** Freeze the model, prompt, configuration and corpus versions, and
+stop log rotation from deleting the affected period. Then query the audit log for every
+prediction or answer produced by the faulty version in the exposure window, narrow to those the
+fault could have changed, and have clinicians review them, starting with the highest risk. For a
+model that *misses* cases, include the patients it did not flag: the harm is in the alerts that
+never fired. A lookback is only possible if inputs, outputs, versions and patient identifiers
+were logged from the start.
+
+**Reporting duties** run in parallel with the fix and depend on the product and jurisdiction.
+Regulatory and privacy staff make the call; the clock starts at awareness.
+
+| Who and when it applies | Duty |
+| --- | --- |
+| US manufacturer of a marketed device ([21 CFR 803](https://www.ecfr.gov/current/title-21/chapter-I/subchapter-H/part-803)) | 30 calendar days; 5 work days when remedial action is needed to prevent an unreasonable risk of substantial harm |
+| US hospital or other device user facility (21 CFR 803.30) | Within 10 work days: a death to FDA and the manufacturer, a serious injury to the manufacturer (to FDA if the manufacturer is unknown) |
+| EU MDR manufacturer (Article 87) | 15 days; 10 days for death or unanticipated serious deterioration; 2 days for a serious public health threat |
+| EU AI Act high-risk system, once the obligations apply | The deployer informs the provider immediately, then others (Article 26(5)); the provider reports under Article 73 (see [EU AI Act](./06-eu-ai-act.md) for the device-AI split) |
+| PHI disclosed improperly (US) | HIPAA breach assessment; if notifiable, without unreasonable delay and within 60 days of discovery (see [HIPAA](../03-compliance/00-hipaa.md)) |
+| Not a regulated device and no PHI involved | Internal incident system; consider a de-identified report through a Patient Safety Organization |
+
+Tell clinicians what happened, what not to rely on and what to do instead; tell affected
+patients under the organisation's disclosure policy. Close the incident only when the case that
+caused it is in the [regression set](./10-genai-app-stack.md), the risk file is updated, and
+the version going back into service has passed validation again.
+
 ## Lab
 
 No hosted lab — a self-contained exercise (about an hour) on a model you operate or are evaluating.
@@ -128,6 +197,10 @@ No hosted lab — a self-contained exercise (about an hour) on a model you opera
 4. **Stress the vendor claim.** Take the headline performance number you were given and list what
    you would need to reproduce it locally: cohort definition, time period, prevalence, threshold.
 5. **Govern.** Who can switch the model off at 02:00, and how would they know they should?
+
+6. **Respond.** Tabletop this: a laboratory changes the units of one input and the model has
+   under-scored patients for nine days. Write the severity, the containment step, the lookback
+   query in words, and which reporting duties you would check.
 
 Compare your answers with the Obermeyer and Wong cases above: would your plan have caught either?
 
@@ -150,6 +223,8 @@ Mitigation practices that generalize:
    an EU AI Act requirement as well as a safety one (see [EU AI Act](./06-eu-ai-act.md)).
 7. **Retire models deliberately.** "Manage" includes decommissioning; a model nobody owns anymore
    but that still runs is an unmonitored clinical intervention.
+8. **Build the off switch and the lookback before go-live.** Neither can be improvised during an
+   incident.
 
 ## Check yourself
 
@@ -161,11 +236,15 @@ Mitigation practices that generalize:
    and what breaks if you don't?
 4. Which artifacts does each of Map, Measure and Manage produce, and what is the version status of
    the NIST AI RMF as of December 2026?
+5. A model has been under-scoring patients for a week. What do you do to contain it, whom must
+   your lookback include, and why does the reporting duty depend on whether you are the
+   manufacturer or the hospital?
 
 ## Further reading
 
 - [NIST AI Risk Management Framework (AI 100-1)](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-ai-rmf-10) · [Generative AI Profile (AI 600-1)](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence) · [NIST framework page, including the draft 2.0](https://www.nist.gov/itl/ai-risk-management-framework)
 - [Obermeyer et al. — Dissecting racial bias in an algorithm used to manage the health of populations (Science, 2019)](https://www.science.org/doi/10.1126/science.aax2342)
 - [Wong et al. — External validation of a widely implemented proprietary sepsis prediction model (JAMA Intern Med, 2021)](https://jamanetwork.com/journals/jamainternalmedicine/fullarticle/2781307)
+- [Joint Commission and CHAI — Responsible Use of AI in Healthcare](https://digitalassets.jointcommission.org/api/public/content/dcfcf4f1a0cc45cdb526b3cb034c68c2) · [ISO/IEC 42001](https://www.iso.org/standard/81230.html) · [ISO/IEC 23894](https://www.iso.org/standard/77304.html)
 - [Regulated AI artifacts](./07-regulated-ai-artifacts.md) · [Ethics in health informatics & AI](../03-compliance/10-informatics-ethics.md)
 - [AI security foundations: threat-modeling clinical AI](./11-ai-security-threat-modeling.md) — the adversarial counterpart to this chapter: what a deliberate attacker can make these systems do

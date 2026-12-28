@@ -1,12 +1,12 @@
 # Regulated AI artifacts: the concrete evidence package
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
 After this chapter you will be able to:
 
-- Name and draft the concrete artifact set a regulated clinical AI system actually needs to produce.
+- Name and draft the AI-specific artifacts a regulated clinical AI system needs, and place them on top of the ordinary medical-device file.
 - Distinguish the three IMDRF clinical-evaluation pillars — valid clinical association, analytical validation, clinical validation — from evidence of clinical benefit, and know what belongs in each.
 - Trace a specific architecture decision to the risk control it satisfies and the evidence artifact that proves it — so governance isn't paperwork bolted on after the design is done.
 
@@ -14,7 +14,7 @@ After this chapter you will be able to:
 
 [FDA SaMD & GMLP](./05-fda-samd.md) and [MLOps & model governance](./04-mlops-governance.md)
 establish *what the regulatory concepts are* — intended use, GMLP, PCCP, subgroup evaluation.
-This chapter is the concrete follow-through: **the actual document set an auditor, a regulator, or
+This chapter is the concrete follow-through: **the AI-specific documents an auditor, a regulator, or
 a hospital's AI governance committee will ask to see**, and — the part most architecture chapters
 skip — a direct map from *the design decisions you make* to *the risk they control* to *the
 artifact that proves it*.
@@ -30,6 +30,9 @@ flowchart LR
 ```
 
 ## The six artifacts
+
+These six are the AI-specific layer. For a regulated device they do not replace the ordinary
+device records, which are listed [after them](#what-they-sit-on-the-ordinary-device-file).
 
 ### 1. Intended Use Statement
 
@@ -86,8 +89,8 @@ populates this file, including proxy-label bias, feedback loops, and GenAI-speci
 ### 3. Validation Plan
 
 Pre-specify this **before you unblind any result** — a plan written after you've seen the numbers
-is not a validation plan, it's a post-hoc rationalization. Use the regulator's vocabulary. The
-IMDRF clinical-evaluation framework (N41, adopted by FDA as guidance) has **three pillars**, and
+is not a validation plan, it's a post-hoc rationalization. Use the regulators' shared vocabulary. The
+IMDRF clinical-evaluation framework (N41, 2017) has **three pillars**, and
 teams routinely put evidence under the wrong one:
 
 | Pillar (IMDRF N41) | Question it answers | Evidence that belongs here |
@@ -98,6 +101,17 @@ teams routinely put evidence under the wrong one:
 
 Note where the familiar "test-set performance" lands: it is **clinical validation**, not
 analytical validation. Analytical validation is about the software being technically right.
+
+**N41 is no longer FDA guidance.** FDA adopted it as guidance in December 2017 and
+[withdrew that guidance](https://www.fda.gov/medical-devices/guidance-documents-medical-devices-and-radiation-emitting-products/withdrawn-or-expired-guidance)
+on 6 January 2026. N41 remains an IMDRF document and its pillars are still a sound way to
+sort evidence, but do not cite it as FDA's expectation. For a US submission, work from the
+evidence expected for your device type and predicate, FDA's final guidance on
+[software documentation in premarket submissions](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/content-premarket-submissions-device-software-functions)
+and, for AI, the January 2025
+[draft guidance on AI-enabled device software functions](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/artificial-intelligence-enabled-device-software-functions-lifecycle-management-and-marketing)
+(a draft, not for implementation), and confirm the validation design with FDA in a
+Pre-Submission (see [FDA SaMD](./05-fda-samd.md)).
 
 A fourth question sits *outside* N41 and is the one health systems care about most:
 **clinical benefit (utility)** — does *using* the model improve decisions or outcomes? A
@@ -198,6 +212,23 @@ where your [MLOps model registry](./04-mlops-governance.md) metadata — version
 lineage, approval sign-off — *is* the compliance evidence, if you design the registry to emit it
 in this shape from day one rather than reconstructing it under audit pressure.
 
+## What they sit on: the ordinary device file
+
+A submission made of the six artifacts alone is incomplete. An AI device is still a medical
+device with software in it, and a reviewer expects these records as well:
+
+| Baseline record | What it holds | Where the expectation comes from |
+| --- | --- | --- |
+| **Software lifecycle records** | Requirements, architecture and design, verification and validation, configuration management, open defects | IEC 62304; FDA's software-documentation guidance (June 2023), at Basic or Enhanced Documentation Level |
+| **Cybersecurity package and SBOM** | Threat model, security risk management, software bill of materials, plan for handling vulnerabilities | FD&C Act section 524B for "cyber devices"; [FDA premarket cybersecurity guidance](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/cybersecurity-medical-devices-quality-management-system-considerations-and-content-premarket) (see [threat modeling](./11-ai-security-threat-modeling.md)) |
+| **Usability engineering file** | Intended users and use environment, use-related risks, formative and summative evaluation | IEC 62366-1 |
+| **Labelling and instructions for use** | Intended use, users, warnings, limitations, performance | 21 CFR Part 801; MDR Annex I, Chapter III |
+| **Clinical evaluation report** (EU) | The clinical evidence for the device as a whole, kept current after market entry | MDR Article 61 and Annex XIV; for IVDR, the performance evaluation report |
+
+The AI artifacts should point into these, not copy them: the Validation Plan's analytical
+pillar draws on the software verification records, and the automation-bias row of the risk
+file is tested in the usability evaluation.
+
 ## Who asks for which artifact
 
 The same six artifacts answer several audiences; only the packaging differs (positions as of
@@ -205,8 +236,8 @@ December 2026).
 
 | Audience | What it asks for | Artifacts it draws on |
 | --- | --- | --- |
-| **FDA** (device pathway) | Marketing submission, optional PCCP, a quality system — since 2 February 2026 the Quality Management System Regulation, which incorporates ISO 13485:2016 — and Part 803 reporting | All six |
-| **EU notified body** (MDR/IVDR plus AI Act) | Technical documentation, risk management, data governance, logging, human oversight, post-market monitoring | All six; pre-determined changes documented at assessment play the PCCP role |
+| **FDA** (device pathway) | Marketing submission, optional PCCP, a quality system — since 2 February 2026 the Quality Management System Regulation, which incorporates ISO 13485:2016 — and Part 803 reporting | All six, plus the ordinary device file |
+| **EU notified body** (MDR/IVDR plus AI Act) | Technical documentation, risk management, data governance, logging, human oversight, post-market monitoring | All six, plus the ordinary device file with the clinical evaluation report; pre-determined changes documented at assessment play the PCCP role |
 | **Health Canada** | Licence application for Class II-IV machine-learning devices; accepts a PCCP and recommends a model-card-style labelling summary | 1, 3, 4, 5 |
 | **Health-system AI governance committee** | No longer supplied through ONC certification after HTI-5; requested by contract | 1, 3 (subgroup results), 5, plus a plain-language summary |
 
@@ -288,7 +319,8 @@ Intended Use Statement is covered by a row in the validation table.
 
 ## Further reading
 
-- [IMDRF N41 — Software as a Medical Device: Clinical Evaluation](https://www.imdrf.org/docs/imdrf/final/technical/imdrf-tech-170921-samd-n41-clinical-evaluation_1.pdf) and the [FDA guidance that adopts it](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/software-medical-device-samd-clinical-evaluation)
+- [IMDRF N41 — Software as a Medical Device: Clinical Evaluation](https://www.imdrf.org/docs/imdrf/final/technical/imdrf-tech-170921-samd-n41-clinical-evaluation_1.pdf) · [FDA withdrawn guidance list](https://www.fda.gov/medical-devices/guidance-documents-medical-devices-and-radiation-emitting-products/withdrawn-or-expired-guidance)
+- [FDA — Content of Premarket Submissions for Device Software Functions](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/content-premarket-submissions-device-software-functions)
 - [IMDRF — SaMD risk categorization framework](https://www.imdrf.org/documents/software-medical-device-samd-possible-framework-risk-categorization-and-corresponding)
 - [FDA — Predetermined Change Control Plan guidance for AI-enabled device software functions](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/marketing-submission-recommendations-predetermined-change-control-plan-artificial-intelligence)
 - [21 CFR Part 803 — Medical Device Reporting](https://www.ecfr.gov/current/title-21/chapter-I/subchapter-H/part-803) · [FDA Quality Management System Regulation](https://www.fda.gov/medical-devices/postmarket-requirements-devices/quality-system-qs-regulationmedical-device-good-manufacturing-practices)

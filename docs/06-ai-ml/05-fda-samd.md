@@ -1,6 +1,6 @@
 # FDA SaMD & GMLP
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -71,6 +71,8 @@ flowchart TB
 
 On FDA's public list of AI-enabled devices (updated 9 December 2026), 1,647 of 1,709 entries carry a 510(k) number, 40 a De Novo number and 22 a PMA number. The practical consequence: most AI products are argued by comparison to a predicate, so the predicate's intended use bounds yours.
 
+**Talk to FDA before choosing.** For a novel AI device the usual first step is a Pre-Submission under the [Q-Submission program](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/requests-feedback-and-meetings-medical-device-submissions-q-submission-program): written feedback or a meeting on the intended use, pathway, validation design and any planned PCCP before the evidence is generated. A device that offers more effective diagnosis or treatment of a life-threatening or irreversibly debilitating condition, and meets one further criterion (such as breakthrough technology or no cleared alternative), can request [Breakthrough Device designation](https://www.fda.gov/medical-devices/how-study-and-market-your-device/breakthrough-devices-program), which brings more interaction with FDA and prioritised review on the 510(k), De Novo or PMA route.
+
 ## GMLP: Good Machine Learning Practice
 
 FDA, Health Canada and the UK MHRA published ten **Good Machine Learning Practice** guiding principles in October 2021; an IMDRF final document adopted ten principles internationally in January 2025. They cover multidisciplinary expertise across the product life cycle, good software-engineering and security practice, data representative of the intended population, training sets independent of test sets, sound reference standards, model design suited to the data and intended use, the performance of the human-AI team, testing under clinically relevant conditions, clear information for users, and monitoring of deployed models with managed retraining risk. Disciplined [MLOps](./04-mlops-governance.md) produces most of this evidence as a by-product.
@@ -111,7 +113,7 @@ Post-market duties (complaint handling, adverse-event reporting, performance mon
 Canada classifies devices **Class I to IV** (I lowest risk, IV highest).
 
 - **Medical Device Licence (MDL).** Manufacturers of Class II, III and IV devices need an MDL to import or sell their devices.
-- **Medical Device Establishment Licence (MDEL).** Required for **Class I manufacturers** and for **importers and distributors of devices of all classes**. Manufacturers of Class II to IV devices that hold an MDL do not need an MDEL for their own devices; retailers and health care facilities are exempt. (Source: Health Canada guidance GUI-0016, revised in late 2026; check the in-force version.)
+- **Medical Device Establishment Licence (MDEL).** Required for **Class I manufacturers** and for **importers and distributors of devices of all classes**. A Class I manufacturer that imports or distributes solely through an MDEL holder, and does not import or sell other companies' devices, is exempt. Manufacturers of Class II to IV devices that hold an MDL do not need an MDEL for their own devices; retailers and health care facilities are exempt. (Source: Health Canada guidance GUI-0016, issued 30 October 2026 and effective 1 December 2026.)
 - **Quality system.** Class II to IV manufacturers must hold an ISO 13485 certificate issued under **MDSAP** to obtain and keep a licence, so for Canada MDSAP is effectively mandatory.
 - **Machine learning.** Health Canada's pre-market guidance for machine-learning-enabled medical devices applies to Class II to IV applications. It accepts a PCCP with three parts (change description, change protocol, impact assessment), says a PCCP should not include changes to the device's medical conditions, purposes or uses, and asks that labelling state that the device uses machine learning.
 

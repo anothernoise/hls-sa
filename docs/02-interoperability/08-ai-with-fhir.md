@@ -125,7 +125,11 @@ FHIR data is PHI, so the AI architecture inherits every [HIPAA](../03-compliance
 
 1. Pull 20 to 50 resources for one synthetic patient from a public test server such as `https://hapi.fhir.org/baseR4` (never real PHI).
 2. Write a renderer that turns each Observation, Condition and MedicationRequest into one line with its reference, as in the example above. Measure characters before and after.
-3. Ingest the rendered lines, ask five questions, and check that every statement in each answer cites a reference that exists in your input.
+3. Put each rendered line into the corpus of the offline lab script in
+   [clinical RAG](../06-ai-ml/02-rag-clinical.md), with the resource reference as the document id, ask five
+   questions, and check that every statement in each answer cites a reference that exists in your input.
+   If you use the starter's `POST /ingest` instead, the text must be in `metadata.text`: a top-level
+   `text` field is silently ignored.
 4. Ask a model to produce a FHIR Observation from the sentence "HbA1c today was 7.2 percent". Validate it (the test server's `$validate` for base FHIR, or the HL7 validator with US Core as in [chapter 6](./06-fhir-profiles-us-ca.md)), list the errors, and add the `AIAST` label.
 
 ## Design guidance

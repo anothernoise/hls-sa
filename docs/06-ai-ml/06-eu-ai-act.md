@@ -1,6 +1,6 @@
 # EU AI Act & global AI regulation
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -29,13 +29,16 @@ before any launch decision.
 
 ```mermaid
 flowchart TB
-  AI["AI system"] --> Q1{"Safety component of, or itself,<br/>a product under Annex I law<br/>such as MDR or IVDR?"}
+  AI["AI system: run both tests"] --> Q1{"Safety component of, or itself,<br/>a product under Annex I law<br/>such as MDR or IVDR?"}
+  AI --> Q3{"Listed Annex III use case?"}
   Q1 -->|"Yes"| Q2{"Does that product need third-party<br/>conformity assessment<br/>by a notified body?"}
-  Q1 -->|"No"| Q3{"Listed Annex III use case?"}
+  Q1 -->|"No"| N1["Not high-risk by Route 1"]
+  Q2 -->|"No, self-declared"| N1
   Q2 -->|"Yes"| HR1["HIGH-RISK via Article 6(1)<br/>applies 2 Aug 2028"]
-  Q2 -->|"No, self-declared"| Q3
   Q3 -->|"Yes, and no Article 6(3) exemption"| HR2["HIGH-RISK via Article 6(2)<br/>applies 2 Dec 2027"]
-  Q3 -->|"No"| LOW["Not high-risk<br/>Article 50 transparency may still apply"]
+  Q3 -->|"No, or exempt"| N2["Not high-risk by Route 2"]
+  N1 -.->|"both routes negative"| LOW["Not high-risk<br/>Article 50 transparency may still apply"]
+  N2 -.->|"both routes negative"| LOW
 ```
 
 **Route 1 — product AI, Article 6(1).** Two conditions must *both* hold: (a) the AI is a
@@ -134,6 +137,17 @@ is the reference for the overlap.
   a new assessment. This is the EU analogue of an FDA
   [PCCP](./05-fda-samd.md), and the reason to write the change plan before certification.
 
+Two duties fall on hospitals, insurers and integrators rather than on the original vendor:
+
+- **Becoming the provider (Article 25)** — a deployer, distributor, importer or other third
+  party that puts its name or trademark on a high-risk system, substantially modifies it, or
+  changes a system's intended purpose so that it becomes high-risk takes on the provider's
+  obligations. Settle this before rebranding, fine-tuning or repurposing a vendor's model.
+- **Fundamental-rights impact assessment (Article 27)** — before first use of an Annex III
+  system, it is required of bodies governed by public law, of private entities providing
+  public services, and of any deployer using AI for creditworthiness or for life and health
+  insurance risk assessment and pricing (Annex III point 2 systems are excluded).
+
 **Incident reporting is *not* a new, faster clock.** This is a common misreading. The two
 regimes use almost the same deadlines:
 
@@ -164,10 +178,25 @@ disclaimer.
 | Jurisdiction | Instrument | Position as of December 2026 |
 | --- | --- | --- |
 | **EU** | AI Act + MDR/IVDR | Horizontal law; high-risk dates 2 Dec 2027 and 2 Aug 2028 |
-| **UK** | Medical-device regulation by MHRA; no AI statute | Government accepted all 44 recommendations of the National Commission into the Regulation of AI in Healthcare on 6 Oct 2026; MHRA draft guidance on managing changes to AI devices was due by Dec 2026, consultation on qualifying and classifying AI devices in 2027, roadmap by spring 2027. The AI Airlock sandbox (phase 3) tests post-market monitoring |
+| **UK** | Medical-device regulation by MHRA; no AI statute | Government accepted all 44 recommendations of the National Commission into the Regulation of AI in Healthcare on 6 Oct 2026; MHRA published draft guidance on predetermined change control plans for software and AI devices on 11 Dec 2026 (consultation closes 12 Feb 2027), with consultation on qualifying and classifying AI devices in 2027, roadmap by spring 2027. The AI Airlock sandbox (phase 3) tests post-market monitoring |
 | **Canada** | Health Canada pre-market guidance for machine-learning-enabled medical devices (Class II–IV) | Accepts a predetermined change control plan (change description, change protocol, impact assessment) and recommends a model-card-style summary in labelling. The horizontal AI bill (AIDA, in Bill C-27) died when Parliament was prorogued in 2025 |
 | **US federal** | FDA device law; ONC certification | FDA reissued its Clinical Decision Support guidance in January 2026. ONC's **HTI-5** final rule (published 28 Oct 2026, effective 28 Dec 2026) **removes** the HTI-1 "source attribute" model-card and intervention-risk-management requirements from the decision-support criterion, keeping the requirement that users can select evidence-based and predictive interventions |
-| **US states** | Colorado SB 26-189 | Signed 14 May 2026, it repealed and re-enacted the 2024 Colorado AI Act in narrower form: automated decision-making technology that materially influences "consequential decisions", which include health-care services. Developer documentation and deployer notice duties start 1 Jan 2027; adverse decisions need a plain-language explanation within 30 days and a route to human review. Litigation over the law is pending |
+| **US states** | Colorado SB 26-189 | Signed 14 May 2026, it repealed and re-enacted the 2024 Colorado AI Act in narrower form: automated decision-making technology that materially influences "consequential decisions", which include health-care services. Developer documentation and deployer notice duties start 1 Jan 2027; adverse decisions need a plain-language explanation within 30 days and a route to human review. xAI dropped its challenge on 18 Dec 2026 and the Justice Department dropped its case, without prejudice, on 23 Dec 2026 |
+
+Colorado is not the only state law an architect meets. Examples already in force, not a
+complete survey:
+
+| State law | What it requires |
+| --- | --- |
+| **Texas** HB 149 (TRAIGA), from 1 Jan 2026 | A provider of health care services or treatment tells the recipient that an AI system is used, no later than the first service (as soon as reasonably possible in an emergency) |
+| **California** AB 3030, from 1 Jan 2025 | Generative-AI patient communications about clinical information carry a disclaimer and a way to reach a human, unless a licensed provider reviewed them first |
+| **California** SB 1120, from 1 Jan 2025 | In health-plan and disability-insurer utilisation review, medical-necessity decisions stay with a licensed clinician, not an algorithm |
+| **California** AB 489, from 1 Jan 2026 | AI may not use titles or wording that imply it is a licensed health professional |
+
+**Federal pre-emption is contested, not settled.** Executive Order 14365 (11 December 2025)
+directs the Justice Department to challenge state AI laws through a task force and calls for a
+federal framework that would pre-empt them. An executive order does not itself repeal state law,
+so build to the state duties in force and re-check before launch.
 
 Two consequences. First, **US transparency is no longer a certification deliverable**: after
 HTI-5, nothing in ONC certification forces an EHR vendor to hand a health system the
@@ -232,4 +261,7 @@ asking you a question.
 - [UK government response to the National Commission into the Regulation of AI in Healthcare](https://www.gov.uk/government/news/government-backs-recommendations-of-nhs-doctors-led-ai-commission) · [MHRA AI Airlock](https://www.gov.uk/government/collections/ai-airlock-the-regulatory-sandbox-for-aiamd)
 - [Health Canada — pre-market guidance for machine learning-enabled medical devices](https://www.canada.ca/en/health-canada/services/drugs-health-products/medical-devices/application-information/guidance-documents/pre-market-guidance-machine-learning-enabled-medical-devices.html)
 - [Colorado SB 26-189 — Automated Decision-Making Technology](https://leg.colorado.gov/bills/sb26-189)
+- [MHRA — draft guidance on Predetermined Change Control Plans (consultation)](https://www.gov.uk/government/consultations/draft-guidance-on-predetermined-change-control-plans-pccps)
+- [Texas HB 149 (TRAIGA), enrolled text](https://capitol.texas.gov/tlodocs/89R/billtext/html/HB00149F.htm) · [Executive Order 14365](https://www.federalregister.gov/documents/2025/12/16/2025-23092/ensuring-a-national-policy-framework-for-artificial-intelligence)
+- [AI Act Article 25](https://artificialintelligenceact.eu/article/25/) · [Article 27](https://artificialintelligenceact.eu/article/27/)
 - [FDA SaMD & GMLP](./05-fda-samd.md) · [Regulated AI artifacts](./07-regulated-ai-artifacts.md) · [AI security: threat-modeling clinical AI](./11-ai-security-threat-modeling.md)

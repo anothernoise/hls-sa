@@ -1,6 +1,6 @@
 # Data lineage & provenance
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -132,12 +132,13 @@ flowchart TB
 | --- | --- | --- | --- |
 | Databricks Unity Catalog | Automatic for workloads governed by the catalog; external assets can be registered | Yes | No column lineage when a table is referenced by path or through a user-defined function. Lineage system tables keep a rolling 395 days by default |
 | Snowflake lineage | Automatic; `GET_LINEAGE` function for programmatic access | Yes | Enterprise edition or higher. Object and column lineage are retained for one year |
-| Google Cloud Knowledge Catalog (formerly Dataplex) | Automatic for supported BigQuery jobs; accepts OpenLineage events from other systems | Check current documentation | Spark workloads need the OpenLineage Spark integration |
+| Google Cloud Knowledge Catalog (formerly Dataplex) | Automatic for supported BigQuery jobs; accepts OpenLineage events from other systems | Yes for BigQuery queries; not for load jobs, routines or custom OpenLineage events sent to the Data Lineage API | All lineage is retained for only 30 days. Spark workloads need the OpenLineage Spark integration |
 | OpenLineage with Marquez | Emitted events from integrations such as Airflow and Spark; Marquez is the reference implementation of a store | Yes, through the column-lineage facet | You operate the store and instrument every tool |
 
-The retention limits matter. A study may be questioned years after it ran, and a one-year lineage
-window will not answer. **Export lineage to your own storage on a schedule** and keep it under the
-same retention policy as the study records.
+The retention limits matter. A study may be questioned years after it ran, and neither a one-year
+window nor Google's 30 days will answer. **Export lineage to your own storage on a schedule** and
+keep it under the same retention policy as the study records. On Google Cloud the export must run
+more often than every 30 days.
 
 **W3C PROV** is the general model (entity, activity, agent) beneath FHIR Provenance.
 **OpenLineage** is the operational event format: a run event carries a job, a run, and input and
@@ -227,7 +228,7 @@ A well-known case of irreproducible analysis is described in
 No lab repository is attached to this chapter. Use this self-contained exercise.
 
 1. Take one synthetic HL7v2 ORU message or FHIR Observation. Write the Provenance resource for it,
-   and list the five provenance columns you would store with the row.
+   and list the seven provenance columns you would store with the row.
 2. Run [Marquez](https://marquezproject.ai/) locally from its quickstart and post the OpenLineage
    event above to its lineage endpoint with `curl`. Find `gold.measurement` in the UI.
 3. Post a second event for a job that reads `gold.measurement` and writes a cohort table. Confirm
@@ -238,7 +239,7 @@ No lab repository is attached to this chapter. Use this self-contained exercise.
 ## Design guidance
 
 1. **Name the question first**: trust in one value (provenance) or impact of a change (lineage).
-2. **Carry five provenance columns through every layer** and populate OMOP's source and type fields.
+2. **Carry the seven provenance columns through every layer** and populate OMOP's source and type fields.
 3. **Use automatic lineage where the platform provides it**, and emit OpenLineage events at the
    boundaries it cannot see.
 4. **Export lineage** before the platform's retention window removes it.

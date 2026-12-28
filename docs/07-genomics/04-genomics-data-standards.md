@@ -1,6 +1,6 @@
 # Genomics data standards & GA4GH
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -150,7 +150,7 @@ Every coordinate is relative to a **reference genome**, and mixing references si
 - **GRCh37 (hg19)** is legacy but still present in older pipelines and databases.
 - **GRCh38 (hg38)** is the mainstream reference and the one most annotation resources target.
 - **T2T-CHM13** is the first complete human genome sequence: 3.055 billion base pairs, gapless for every chromosome except Y in the 2022 publication, adding nearly 200 million base pairs that earlier references lacked.
-- **Pangenome references** replace one linear sequence with a graph of many. The Human Pangenome Reference Consortium's 2023 draft contains 47 phased diploid assemblies; using it to analyse short reads reduced small-variant discovery errors by 34% and more than doubled the structural variants detected per haplotype compared with GRCh38-based workflows.
+- **Pangenome references** replace one linear sequence with a graph of many. The Human Pangenome Reference Consortium's 2023 draft contains 47 phased diploid assemblies; using it to analyse short reads reduced small-variant discovery errors by 34% and more than doubled the structural variants detected per haplotype compared with GRCh38-based workflows. Those are results from the draft. HPRC's [Data Release 2](https://humanpangenome.org/hprc-data-release-2/) (May 2025, released ahead of publication) has phased genomes from 232 individuals, so check which release a pangenome-aware tool was built on.
 
 For an architect the consequences are practical. A new reference means new coordinates, so variant stores, annotation tables and identifiers must all record which one they use. Graph-based mapping can improve calls while results are still reported on GRCh38 coordinates, which is the low-risk way to adopt it. **refget** removes the remaining ambiguity: a label such as "hg38" can mean slightly different sequence sets depending on the source, whereas a refget accession is a checksum of the bytes.
 
@@ -194,7 +194,7 @@ A self-contained exercise; it needs only Python 3.
 - **Pin the reference assembly everywhere** and use VRS and refget for variant and reference identity that survives a system boundary.
 - **Enforce DUO and Passport checks at query time** in the access layer of the [variant store](./02-variant-stores.md), not by trusting the caller.
 - **Choose Beacon granularity per audience**, and treat a public record-level Beacon as a publication of the data.
-- **Bridge to the clinic** with Phenopackets and FHIR so genotype and phenotype stay linked (see [Oncology data](../02-interoperability/10-oncology-data.md)).
+- **Bridge to the clinic** with Phenopackets and FHIR so genotype and phenotype stay linked (see [Oncology data](../02-interoperability/10-oncology-data.md)). To exchange variant results with clinical systems, use the HL7 [FHIR Genomics Reporting](https://hl7.org/fhir/uv/genomics-reporting/) implementation guide (STU 3).
 - **Use the Workflow Execution, Task Execution and Tool Registry services when you submit workflows to infrastructure you do not own**, and pin product versions, because Work Stream ownership and versions changed in 2026.
 
 ## Check yourself

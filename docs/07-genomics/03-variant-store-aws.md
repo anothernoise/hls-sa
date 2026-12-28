@@ -1,6 +1,6 @@
 # Variant store on AWS: design & implementation
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -68,7 +68,7 @@ It is one row per sample per record, with `is_reference_block` marking gVCF non-
 
 **2. Load it.** Three routes, in order of effort:
 
-- AWS's [Glue variant ETL reference implementation](https://github.com/aws-samples/aws-healthomics-tutorials/tree/main/glue-variant-etl), the published source of the pipeline behind the closed store. It has a variant import job (VCF, with optional VEP annotation parsing and left-normalisation) and an annotation import job (VCF, TSV, GFF). Treat it as reference code you now own: its README pins Glue 3.0, Spark 3.1.1 and Iceberg 0.14.0, so plan the upgrade work.
+- AWS's [Glue variant ETL reference implementation](https://github.com/aws-samples/aws-healthomics-tutorials/tree/main/glue-variant-etl), the published source of the pipeline behind the closed store. It has a variant import job (VCF, with optional VEP annotation parsing and left-normalisation) and an annotation import job (VCF, TSV, GFF). Treat it as reference code you now own. As published it writes Iceberg tables to a general purpose bucket (Iceberg's `GlueCatalog` with `S3FileIO` over an `s3://` warehouse path, and a table script that sets an S3 `LOCATION`), so to load the table from step 1 you must re-point it to the S3 Tables catalog. Its README also pins Glue 3.0, Spark 3.1.1 and Iceberg 0.14.0, so plan the upgrade work.
 - Your own Glue or EMR Spark job, using open-source Hail or Glow to parse VCF.
 - For small cohorts, a Python loader using PyIceberg against the S3 Tables Iceberg REST endpoint; AWS's notice shows the catalog configuration.
 
@@ -86,12 +86,14 @@ WHERE chrom = 'chr21'
   AND pos = 25891796
   AND ref = 'A'
   AND contains(alt, 'G')
+  AND filter = 'PASS'
   AND genotype IN ('0/1', '1/0', '0|1', '1|0', '1/1', '1|1');
 ```
 
-Two things in this query are design decisions, not syntax:
+Three things in this query are design decisions, not syntax:
 
 - **The denominator.** A long table built from VCFs has no row for a sample that is homozygous reference, so allele number cannot be counted from rows. Here it comes from a `samples` table and assumes every sample was callable at this position. If that is not safe (exomes, mixed assays, low coverage), ingest gVCF reference blocks and count the samples whose block covers the position with adequate quality. The example also assumes diploid, biallelic, normalised records.
+- **Call quality.** `filter = 'PASS'` drops records that failed the caller's filters; their samples still count in the denominator. A callset that leaves FILTER as `.` needs a different condition, and the query applies no genotype-quality threshold, so add one if your loader keeps it.
 - **Pruning.** `chrom = 'chr21'` prunes partitions. `pos = ...` prunes files only through column statistics, which works when files are sorted by position. The `bucket(128, sample_name)` partition helps per-sample loads and per-sample queries, but a cohort-wide locus query must still open files in all 128 buckets. If locus queries dominate, test a layout partitioned by `chrom` and a position bin instead. Iceberg partition evolution lets you change this later without rewriting queries.
 
 ## Worked example: sizing and cost
@@ -108,7 +110,7 @@ Inputs, all published (prices as of December 2026; re-check the [S3](https://aws
 | 3,202 samples | about 13 to 16 billion | 1.5 TB | 1,536 GB × $0.0265 = about $41 | 1.5 TB × $5 = $7.50 |
 | 100,000 samples | 410 to 500 billion | about 47 TB (linear extrapolation) | about $1,270 | about $234 |
 
-AWS's own example adds 1,000 Athena queries a month scanning 50 GB each: $244, six times the storage bill. The conclusions: query cost, not storage, is what the layout must control; at 100,000 samples one query that scans the whole table costs about $234; and the table size is an extrapolation from a different storage engine, so measure your own bytes per sample on the first thousand samples before committing a budget. gVCF reference blocks add rows well beyond the variant-site counts above.
+AWS's own example adds 1,000 Athena queries a month scanning 50 GB each: $244, about six times the S3 Tables storage figure above. The conclusions: query cost, not storage, is what the layout must control; at 100,000 samples one query that scans the whole table costs about $234; and the table size is an extrapolation from a different storage engine, so measure your own bytes per sample on the first thousand samples before committing a budget. gVCF reference blocks add rows well beyond the variant-site counts above.
 
 ## Incremental ingest
 

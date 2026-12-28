@@ -1,6 +1,6 @@
 # Data strategy in an HLS/biotech company
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -89,11 +89,13 @@ to 5. The scores below are illustrative; the method is the point.
 
 Reading the table:
 
-- The assay product goes first. It has a named consumer, the data exists, and every later
-  product needs its sample identifiers.
-- The tokenized claims product has the highest value but the lowest readiness: contracts, consent
-  review and an Expert Determination come first ([RWD and RWE](./02-rwd-rwe.md)). Start that
-  paperwork now and build second.
+- The assay product goes first (17). It has a named consumer, the data exists, and other teams
+  can reuse it.
+- The partner-hospital OMOP instance is second (13).
+- The tokenized claims product is third (12). It has the highest value but low readiness:
+  contracts, consent review and an Expert Determination come first ([RWD and RWE](./02-rwd-rwe.md)).
+  Start that paperwork now so it does not delay the build. If the post-approval study has a
+  deadline, weight the value column openly and re-total; do not override the table silently.
 - "Customer 360" scores lowest because no decision is waiting for it. Drop it.
 
 Then write one page per chosen product: owner, consumers, the decision it serves, its
@@ -136,6 +138,19 @@ the decision they serve.
 | 2. Managed | Central platform, basic access control | Classification, contracts, quality monitoring |
 | 3. FAIR | Cataloged, standard-modeled, monitored, reusable | Lineage end to end; product ownership in domains |
 | 4. AI-ready | Governed data feeds models and studies with reproducibility | Automate policy; consider a mesh if the central team is the bottleneck |
+
+### Regulatory outlook for AI-ready data (December 2026)
+
+Level 4 carries obligations that are cheaper to design for now:
+
+- **EU AI Act.** High-risk obligations apply from 2 December 2027 (Annex III systems) and 2 August
+  2028 (AI in Annex I products such as medical devices), and include data governance for training,
+  validation and test data ([EU AI Act](../06-ai-ml/06-eu-ai-act.md)).
+- **Medicines.** EMA and FDA published [ten principles of good AI practice](https://www.ema.europa.eu/en/news/ema-fda-set-common-principles-ai-medicine-development-0)
+  for the medicines lifecycle in January 2026.
+- **European Health Data Space.** Secondary use under permit starts for most data categories in
+  March 2029 and extends to genomic data in March 2031
+  ([regional compliance](../03-compliance/05-regional-compliance.md)).
 
 ## How data strategies fail
 

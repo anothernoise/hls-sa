@@ -1,6 +1,6 @@
 # AWS HealthOmics
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -53,8 +53,9 @@ A sequence store holds read sets. Three behaviours shape designs:
 A *workflow* is a pipeline definition; a *run* is one invocation; a *task* is one process inside a run. Things an architect should know:
 
 - **Definition and containers.** A private workflow is a zipped WDL, Nextflow or CWL definition (or one pulled from a Git repository) plus a JSON parameter template. Task containers are pulled through Amazon ECR; besides your private repositories, the service supports images from public registries such as Docker Hub, Quay and NVIDIA NGC when you configure ECR for them.
-- **Networking is restricted by default.** A run's networking mode is `RESTRICTED` unless you set `VPC`, so a task that downloads a reference from the internet at run time fails. Stage references and databases in S3 or the reference store.
+- **Networking is restricted by default.** A run's networking mode is `RESTRICTED` unless you set `VPC`, so a task that downloads a reference from the internet at run time fails. Stage references and databases in S3 or the reference store. Licensed tools can be an exception: each DRAGEN task validates its Illumina licence over the internet, so those runs need `VPC` mode with a NAT gateway ([DRAGEN on HealthOmics](https://docs.aws.amazon.com/omics/latest/dev/workflows-illumina-dragen.html)).
 - **Versions are immutable.** Workflow versions cannot be edited after creation, which is what lets a run record point at exactly one definition.
+- **Engine versions constrain porting.** For Nextflow, HealthOmics offers 22.04.0, 23.10.0 (the default), 24.10.8, 25.10.0, 26.04.0 and 26.10.0, and 26.04 and later use the strict syntax parser by default ([version support](https://docs.aws.amazon.com/omics/latest/dev/workflows-lang-versions.html#workflows-lang-versions-nextflow)). Pin it with `manifest.nextflowVersion`. A pipeline that needs 25.10.4 or later, such as `nf-core/rnaseq` 3.28.0, has to run on 26.04.0 or later.
 - **Run groups** cap vCPUs, run duration and concurrent runs, and give you a priority queue.
 - **Call caching** stores completed task outputs in an S3 location you own and reuses them when the engine's hash of the task (extended with S3 ETags and ECR image digests) matches. The service does not expire cache data; you manage it with S3 lifecycle rules. AWS itself warns that non-deterministic tasks make caching unreliable and that its limits need careful review for clinical use.
 - **Default quotas** (adjustable): 25 concurrent tasks per run, a maximum run duration of 604,800 seconds (seven days), 12 active GPUs per Region, and 10 concurrent runs with static run storage or 50 with dynamic. A 1,000-sample cohort will queue behind these unless you raise them first. Check the [quota table](https://docs.aws.amazon.com/general/latest/gr/healthomics-quotas.html).
@@ -124,7 +125,7 @@ HealthOmics is HIPAA-eligible and uses the controls you design elsewhere on AWS 
 
 There is no bootcamp repository for this chapter; use this self-contained exercise. Steps 1 and 2 need no AWS account.
 
-1. **Run a pipeline locally.** Install Nextflow and Docker, then run the public upstream [`nf-core/rnaseq`](https://github.com/nf-core/rnaseq) with its bundled test data: `nextflow run nf-core/rnaseq -profile test,docker --outdir results`. Keep the execution report.
+1. **Run a pipeline locally.** Install Nextflow and Docker, then run the public upstream [`nf-core/rnaseq`](https://github.com/nf-core/rnaseq) with its bundled test data: `nextflow run nf-core/rnaseq -r 3.28.0 -profile test,docker --outdir results`. Keep the execution report.
 2. **Write the port plan.** List what must change to run it as a HealthOmics private workflow: where each container image will be pulled from, which inputs the test profile downloads at run time (they must be staged in S3 because networking is restricted by default), what goes into the parameter template, and which run group limits you would set.
 3. **Cost it.** Using the table above, estimate five-year cost for 2,000 genomes if 10% of read sets are reactivated once a year, and say which input you are least sure of.
 4. **Optional, with an AWS account.** Create a sequence store, import one small public FASTQ pair, read it back through its S3 URI with samtools, and compare the HealthOmics ETag before and after an export.
@@ -135,7 +136,7 @@ There is no bootcamp repository for this chapter; use this self-contained exerci
 - Decide the integrity check early. If downstream systems compare file checksums, either keep raw files in S3 or switch the check to the HealthOmics ETag.
 - Request quota increases (concurrent tasks, GPUs, concurrent runs) before the first production batch, and use run groups to protect clinical runs from research backfills.
 - Treat call caching as a development and recovery tool. For clinical runs, either disable it or validate that cached and uncached runs give identical results.
-- Stage every external dependency (references, annotation databases, licence servers) inside the account; assume no internet at run time.
+- Stage references and annotation databases inside the account and assume no internet in the default networking mode. Where a licence check forces `VPC` mode, as with DRAGEN, limit outbound traffic to the licence endpoints.
 - Put lifecycle rules on run-output and run-cache buckets on day one.
 
 ## Check yourself
@@ -152,6 +153,7 @@ There is no bootcamp repository for this chapter; use this self-contained exerci
 - [What is AWS HealthOmics?](https://docs.aws.amazon.com/omics/latest/dev/what-is-healthomics.html)
 - [HealthOmics variant store and annotation store availability change](https://docs.aws.amazon.com/omics/latest/dev/variant-store-availability-change.html)
 - [HealthOmics storage](https://docs.aws.amazon.com/omics/latest/dev/sequence-stores.html) and [accessing read sets with Amazon S3 URIs](https://docs.aws.amazon.com/omics/latest/dev/s3-access.html)
+- [Illumina DRAGEN on HealthOmics private workflows](https://docs.aws.amazon.com/omics/latest/dev/workflows-illumina-dragen.html)
 - [Private workflows in HealthOmics](https://docs.aws.amazon.com/omics/latest/dev/private-workflows.html) and [how call caching works](https://docs.aws.amazon.com/omics/latest/dev/how-run-cache.html)
 - [`aws omics start-run` CLI reference](https://docs.aws.amazon.com/cli/latest/reference/omics/start-run.html)
 - [HealthOmics endpoints and quotas](https://docs.aws.amazon.com/general/latest/gr/healthomics-quotas.html)

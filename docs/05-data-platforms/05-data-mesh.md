@@ -1,6 +1,6 @@
 # Data mesh in HLS
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -107,6 +107,11 @@ version: 1.2.0
 status: active
 domain: translational-genomics
 type: aggregate
+team:
+  name: translational-genomics
+  members:
+    - username: variant.product.owner@example.org
+      role: owner
 description:
   purpose: Somatic variants with annotations, joined to de-identified clinical context.
   limitations: Research use only, under the data-use conditions recorded per sample.
@@ -116,8 +121,8 @@ inputPorts:
     version: v3.0.0
     contractId: 9d2a6f10-0c1b-4e7a-b6a1-3f5e7c9a1d22
   - name: omop-deidentified
-    version: v2.1.0
-    contractId: 0f6a1c52-7d3e-4b8a-9c41-2e5d7a9b3c10
+    version: v1.3.0
+    contractId: 3e8b5c21-94a7-4d0f-8b62-1f7a9c4e6d35   # the de-identified view, not the identified table
 outputPorts:
   - name: variant-cohort
     description: One row per sample and variant, with annotation and cohort attributes
@@ -132,8 +137,9 @@ What this gives the platform and the consumer:
   products it affects.
 - **The output port** points to a data contract that holds the schema, quality rules and service
   levels. Consumers depend on the port and its version. They do not depend on the tables behind it.
-- **Global policy attaches automatically.** The platform reads the classification tags in the
-  contract and applies masks, row filters, residency and audit. The domain does not implement them.
+- **Global policy can attach automatically.** Neither ODPS nor ODCS enforces anything. The
+  platform team builds the job that reads the classification tags in the contract and applies
+  masks, row filters, residency and audit, so that each domain does not implement them.
 - **CI can check it**: the descriptor is valid, every port has a contract, the owner exists, and
   no output exposes a column tagged as a direct identifier.
 

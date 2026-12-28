@@ -1,6 +1,6 @@
 # Real-world data & evidence
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -82,6 +82,11 @@ re-identification risk because the joined record is richer than either part. See
 [De-identification and consent](../03-compliance/04-deidentification-consent.md). Consent or
 another legal basis must also cover the linkage.
 
+**Under GDPR, tokenization is pseudonymisation, not anonymisation.** The records generally remain
+personal data for whoever can re-attribute them, and for another recipient it depends on the means
+that recipient has to re-identify (see [GDPR](../03-compliance/03-gdpr-residency.md)). Plan an
+Article 6 lawful basis and an Article 9(2) condition for both the linkage and the research use.
+
 ### Linkage quality is a study variable
 
 Deterministic linkage requires an exact match on the chosen identifiers; probabilistic linkage
@@ -132,6 +137,7 @@ outcomes and covariates are available, for enough representative patients).
 | FDA, *Use of Real-World Evidence to Support Regulatory Decision-Making for Medical Devices* | Final, December 2025 | Replaces the 2017 device guidance |
 | EMA, reflection paper on RWD in non-interventional studies (EMA/99865/2025) | Published April 2025 | Recommends the target-trial emulation framework for causal questions |
 | HMA-EMA data quality framework | Published 2023 | Reliability and relevance, judged case by case with no fixed thresholds |
+| EMA, [*Data Quality Framework for EU medicines regulation: application to Real-World Data*](https://www.ema.europa.eu/en/about-us/how-we-work/data-regulation-big-data-other-sources/data-quality-framework-medicines-regulation) (EMA/503781/2024) | Final, published 27 March 2026 | How to assess the quality of real-world data used in medicines regulation; read this one first for RWD |
 
 Guidance is revised often. Re-check the
 [FDA RWE page](https://www.fda.gov/science-research/science-and-research-special-topics/real-world-evidence)
@@ -177,8 +183,9 @@ of class B reduce hospitalization for heart failure?
 
 The RCT-DUPLICATE initiative shows what careful emulation can achieve. Across 32 trials emulated in
 US claims data, the correlation between trial and database results was 0.82. It was 0.93 in the 16
-trials whose design could be emulated closely and 0.53 in the 16 where it could not. The quality
-of the emulation, and not the volume of data, predicted agreement.
+trials whose design could be emulated closely and 0.53 in the 16 where it could not. Agreement was
+higher where the design could be emulated closely, so check emulability before you commit to a
+study.
 
 Residual bias still has to be measured. Use negative controls and empirical calibration (the OHDSI
 chapter) and the quantitative bias analysis that the FDA guidance recommends for misclassification.

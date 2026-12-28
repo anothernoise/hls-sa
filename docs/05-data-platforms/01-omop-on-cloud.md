@@ -1,6 +1,6 @@
 # OMOP on the cloud
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -82,7 +82,8 @@ LEFT JOIN omop.concept_relationship cr
        ON cr.concept_id_1 = src.concept_id
       AND cr.relationship_id = 'Maps to' AND cr.invalid_reason IS NULL
 LEFT JOIN omop.concept std
-       ON std.concept_id = cr.concept_id_2 AND std.standard_concept = 'S';
+       ON std.concept_id = cr.concept_id_2 AND std.standard_concept = 'S'
+WHERE COALESCE(std.domain_id, 'Condition') = 'Condition';   -- unmapped rows stay here
 ```
 
 Points an experienced reviewer will check:
@@ -91,8 +92,10 @@ Points an experienced reviewer will check:
 - **A source code can have more than one `Maps to` target.** The join then produces one row per
   target, so the surrogate key must be generated after the join, not copied from the source as in
   this simplified example.
-- **Domain routing.** The standard concept's `domain_id` decides the destination table. A diagnosis
-  code whose standard concept is in the Measurement or Observation domain belongs in that table.
+- **Domain routing.** The standard concept's `domain_id` decides the destination table, so the
+  `WHERE` clause keeps only the Condition domain. Diagnosis codes that map to the Measurement,
+  Observation or Procedure domain need their own inserts from the same joins into `measurement`,
+  `observation` or `procedure_occurrence`; those statements are not shown.
 - **Local codes** that are not in the standard vocabularies go through `source_to_concept_map`,
   which you maintain. Usagi helps create those mappings.
 
@@ -149,6 +152,8 @@ platform's features.
 | **BigQuery** | Supported; not marked as tested | Serverless; see [Google Cloud](../04-cloud-platforms/02-gcp.md) |
 | **Amazon Redshift** | Supported and tested | See [AWS](../04-cloud-platforms/01-aws.md) |
 | **PostgreSQL, SQL Server** | Supported and tested | Practical for smaller CDMs and for local development |
+| **Azure Synapse Analytics (dedicated pools)** | Supported; not marked as tested | An Azure warehouse option; see [Azure](../04-cloud-platforms/03-azure.md) |
+| **Microsoft Fabric** | Not on the HADES platform list | Do not assume the OHDSI packages run on it; keep the CDM on a listed platform, or prove your packages first |
 
 "Supported but not tested in continuous integration" means you should run your own smoke test of
 the packages you plan to use, and budget time for dialect issues. Re-check the

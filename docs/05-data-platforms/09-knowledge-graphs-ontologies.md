@@ -1,6 +1,6 @@
 # Building knowledge graphs & ontologies for HLS
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -204,7 +204,8 @@ that phenotype, the drugs that act on them, the trials that test those drugs.
 | **Amazon Neptune** | RDF (SPARQL) and property graph (Gremlin, openCypher) | One managed service covering both families |
 | **Neo4j** | Property graph (Cypher) | Widely used; managed offerings on the major clouds |
 | **Google Cloud Spanner Graph** | Property graph via ISO GQL and SQL/PGQ | Graph queries over a relational, globally distributed store |
-| **Azure Cosmos DB for Apache Gremlin** | Property graph (Gremlin) | Azure-native option |
+| **Graph in Microsoft Fabric** | Labeled property graph, queried with ISO GQL | Graph analytics over data in OneLake; check [region availability](https://learn.microsoft.com/en-us/fabric/graph/overview) |
+| **Azure Cosmos DB for Apache Gremlin** | Property graph (Gremlin) | Operational graphs; Microsoft [points](https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/overview) analytical graph and Gremlin-migration users to Graph in Microsoft Fabric |
 | **Triple stores** (GraphDB, Stardog, Virtuoso, Apache Jena) | RDF / OWL / SPARQL, reasoning | Choose when OWL reasoning and ontology tooling are central |
 
 Confirm current feature support before committing. **Keep the ontology and mappings in open
@@ -250,8 +251,29 @@ No lab repository is attached to this chapter. Use this self-contained exercise.
    source, and which OMOP's `concept_ancestor` already answers.
 2. Download the HPO release from `http://purl.obolibrary.org/obo/hp.owl` and load it with an RDF
    library such as RDFLib or Apache Jena. Read the licence terms first.
-3. Add ten synthetic participants with `ex:hasPhenotype` and `ex:enrolledIn` triples, two of them
-   deliberately invalid. Run the SPARQL query above and check the result by hand.
+3. Add ten synthetic participants, two of them deliberately invalid. Give every participant and
+   trial an `rdf:type` (`a` in Turtle). `sh:targetClass` selects only typed participants, so
+   untyped data passes without being checked, and `sh:class` fails for an untyped trial.
+
+   ```turtle
+   @prefix ex:  <https://example.org/kg/> .
+   @prefix obo: <http://purl.obolibrary.org/obo/> .
+
+   ex:trial1 a ex:Trial .
+
+   ex:p01 a ex:Participant ;              # valid
+     ex:hasPhenotype obo:HP_0001658 ;
+     ex:enrolledIn ex:trial1 .
+
+   ex:p09 a ex:Participant ;              # invalid: no trial
+     ex:hasPhenotype obo:HP_0001658 .
+
+   ex:p10 a ex:Participant ;              # invalid: free text, not an HPO IRI
+     ex:hasPhenotype "heart attack" ;
+     ex:enrolledIn ex:trial1 .
+   ```
+
+   Run the SPARQL query above and check the result by hand.
 4. Validate the data against the shape with a SHACL engine and confirm that both invalid
    participants are reported.
 5. List every source you would add to answer your multi-source questions, with its licence, and

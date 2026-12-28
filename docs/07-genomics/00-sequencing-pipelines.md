@@ -1,6 +1,6 @@
 # Sequencing pipelines
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -56,6 +56,23 @@ flowchart LR
 - **Pangenome-aware analysis** is entering production tools: DeepVariant publishes pangenome-aware case studies, Parabricks includes a GPU version of the Giraffe pangenome mapper, and DRAGEN aligns against a multi-sample pangenome reference. Check which coordinate system a pangenome-aware tool reports in before changing downstream stores.
 
 Which caller you pick matters less to the architecture than the fact that you must be able to **name the exact version that produced a result** and prove it performs as claimed.
+
+### Somatic calling is a different problem
+
+Germline calling looks for variants carried in about half or all of the reads. Oncology pipelines look for **somatic** variants that may appear in only a few per cent of reads, in a sample that mixes tumour and normal cells.
+
+| Task | Typical tools |
+| --- | --- |
+| Small variants, tumour-normal or tumour-only | GATK Mutect2, Strelka, DeepSomatic |
+| Copy-number changes | CNVkit, ASCAT (tumour-normal) |
+| Structural variants | Manta |
+| Gene fusions from RNA | [`nf-core/rnafusion`](https://nf-co.re/rnafusion) |
+
+`nf-core/sarek` wraps the DNA callers. Design and validation change in three ways:
+
+- **Matched normal or not.** A matched normal lets the caller subtract inherited variants. Tumour-only analysis relies on a panel of normals and population databases, and some germline variants will still be reported as somatic.
+- **Limit of detection.** State the lowest variant allele fraction detected reliably, per variant type, at a stated depth and tumour content. That depth is usually far above 30×.
+- **Truth data.** A germline benchmark does not validate somatic calling. Use somatic reference material, such as the SEQC2 tumour-normal cell-line pair HCC1395 ([Fang et al., 2021](https://doi.org/10.1038/s41587-021-00993-6)), and follow the AMP/CAP guidance for validating oncology panels ([Jennings et al., 2017](https://doi.org/10.1016/j.jmoldx.2017.01.011)).
 
 ## Long-read sequencing
 
@@ -162,6 +179,13 @@ Run a public pipeline and write its run manifest. The bootcamp does not ship its
    ```
 
 6. Decide which of those fields your execution platform records for you (compare [HealthOmics](./01-healthomics.md)) and which you must capture yourself.
+7. Exercise variant calling, which RNA expression analysis does not. Run the [`nf-core/sarek`](https://github.com/nf-core/sarek) test profile, which aligns a tiny paired-end human data set and calls variants with Strelka:
+
+   ```bash
+   nextflow run nf-core/sarek -r 3.12.0 -profile test,docker --outdir results_sarek
+   ```
+
+   Find the aligned reads (CRAM) under `results_sarek/preprocessing/` and the VCF under `results_sarek/variant_calling/strelka/`. On real data, name the callers with `--tools` (for example `--tools haplotypecaller`); it has no default, and without it the pipeline calls no variants. Then name the Genome in a Bottle sample and benchmark version you would add to CI, and the hap.py strata you would gate on, before this pipeline saw a patient.
 
 ## Design guidance
 

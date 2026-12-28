@@ -1,6 +1,6 @@
 # Lakehouse vs warehouse
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -18,7 +18,7 @@ After this chapter you will be able to:
 | Stores | Structured, modeled tables | Files in any format | Files plus transactional tables over them |
 | Schema | On write | On read | Both |
 | Strength | Fast SQL and BI on clean data | Cheap storage of everything | One governed copy for SQL, ML and files |
-| Weakness | Cannot hold pixels, reads or raw messages; data is usually in a vendor format | No transactions, weak governance, easily becomes a swamp | More moving parts to operate: compaction, catalogs, engine compatibility |
+| Weakness | Not designed or priced to process pixels or reads as rows; native storage is usually a vendor format | No transactions, weak governance, easily becomes a swamp | More moving parts to operate: compaction, catalogs, engine compatibility |
 | Health fit | Claims and financial reporting | Genomics, imaging, raw FHIR and HL7v2 | Real-world data, OMOP, ML on mixed data |
 | Examples | Snowflake, Amazon Redshift, BigQuery | Amazon S3, Azure Data Lake Storage, Google Cloud Storage | Delta Lake or Apache Iceberg tables on object storage, queried by Databricks, Snowflake and other engines |
 
@@ -32,6 +32,12 @@ platforms offer serverless SQL (see [Databricks](../04-cloud-platforms/04-databr
 decision today is less "which product" than "where does the durable copy live, in what format,
 and which catalog governs it".
 
+The catalog choice usually follows the platform: Unity Catalog (Databricks), Horizon Catalog
+(Snowflake), Glue Data Catalog with Lake Formation (AWS), the Lakehouse runtime catalog (Google
+Cloud), the OneLake catalog (Microsoft Fabric), or Apache Polaris where you want an open,
+engine-neutral Iceberg REST catalog. Compare them on which engines can write through them, which
+row and column policies other engines honour, and how you would move the table metadata out.
+
 ## What a table format adds
 
 A directory of Parquet files is not a table. **Apache Iceberg** and **Delta Lake** add a
@@ -40,7 +46,9 @@ transaction log or metadata tree on top of the files, which provides:
 - **Atomic commits**, so a reader never sees half of a load.
 - **Schema evolution**, so adding a column does not rewrite the data.
 - **Time travel**, so a study can be re-run against the table as it was. Retention is finite. In
-  Delta Lake, table history is kept 30 days and removed data files 7 days by default.
+  Delta Lake, table history is kept 30 days and removed data files 7 days by default, so once
+  `VACUUM` runs you can rely on only 7 days. To extend the window, raise both
+  `delta.logRetentionDuration` and `delta.deletedFileRetentionDuration`.
 - **Row-level updates and deletes**, needed for late corrections and for erasure requests. A
   delete is logical until old files are purged (see
   [Data lineage and provenance](./07-data-lineage-provenance.md)).

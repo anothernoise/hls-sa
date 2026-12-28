@@ -1,6 +1,6 @@
 # OHDSI end-to-end: from cohort to calibrated evidence
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -22,13 +22,14 @@ tools; [OMOP on the cloud](./01-omop-on-cloud.md) covers how to host the databas
 ```mermaid
 flowchart TB
   Concept["Concept set<br/>(standard concepts + descendants)"] --> Cohort["Cohort definition<br/>(ATLAS or Capr)"]
-  Cohort --> Diag["CohortDiagnostics<br/>(does the cohort behave here?)"]
-  Diag --> DQ["DQD and Achilles<br/>(is this database fit for the study?)"]
-  DQ --> Analysis["HADES analysis<br/>(CohortMethod, SCCS, PLP)"]
-  Analysis --> NC["Negative controls<br/>and empirical calibration"]
-  NC --> Evidence["Calibrated estimate<br/>plus diagnostics"]
-  Evidence --> Spec["Strategus analysis specification<br/>(JSON, versioned)"]
-  Spec -.->|"runs locally, aggregates only"| Sites["Each network site<br/>(own OMOP CDM)"]
+  Cohort --> Spec["Strategus analysis specification<br/>(JSON, versioned, frozen before any estimate)"]
+  Spec -->|"runs locally"| DQ
+  subgraph Site["At each network site (own OMOP CDM)"]
+    DQ["DQD and Achilles<br/>(is this database fit for the study?)"] --> Diag["CohortDiagnostics<br/>(does the cohort behave here?)"]
+    Diag --> Analysis["HADES analysis<br/>(CohortMethod, SCCS, PLP)"]
+    Analysis --> NC["Negative controls<br/>and empirical calibration"]
+  end
+  NC -->|"aggregates only"| Evidence["Calibrated estimates<br/>plus diagnostics"]
 ```
 
 **Version note (December 2026).** The current CDM is v5.5, released 25 August 2026. It adds seven
@@ -185,7 +186,7 @@ library(Strategus)
 # Study lead: compose the specification once
 cg <- CohortGeneratorModule$new()
 cd <- CohortDiagnosticsModule$new()
-spec <- createEmptyAnalysisSpecificiations() |>   # spelling as exported by the package
+spec <- createEmptyAnalysisSpecifications() |>
   addSharedResources(cg$createCohortSharedResourceSpecifications(cohortDefinitionSet)) |>
   addSharedResources(cg$createNegativeControlOutcomeCohortSharedResourceSpecifications(
     negativeControlOutcomeCohortSet = ncoCohortSet,
@@ -203,6 +204,10 @@ execute(connectionDetails = connectionDetails,
         analysisSpecifications = ParallelLogger::loadSettingsFromJson("analysisSpecification.json"),
         executionSettings = settings)
 ```
+
+The example stops at cohort generation and diagnostics. An effect-estimation study adds
+`CohortMethodModule` settings, and `EvidenceSynthesisModule` settings to combine sites; see
+[creating an analysis specification](https://ohdsi.github.io/Strategus/articles/CreatingAnalysisSpecification.html).
 
 Each module writes its results as CSV files on purpose, so the site analyst can read them before
 anything is sent. `minCellCount` masks counts below the threshold. Patient-level data is never pooled; the

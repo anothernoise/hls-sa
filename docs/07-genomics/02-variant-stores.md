@@ -1,6 +1,6 @@
 # Variant stores & scale
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -93,7 +93,7 @@ The decision that falls out: a clinical laboratory reporting one patient at a ti
 | **Hail** | Genomics framework on Spark; `MatrixTable` and VDS | Statistical genetics, GWAS, very large cohorts |
 | **Glow** | Open-source Spark toolkit: reads VCF, BGEN and PLINK into DataFrames, with normalisation, liftOver and GWAS functions | Genomics inside a [Databricks](../04-cloud-platforms/04-databricks.md) or other Spark lakehouse |
 | **TileDB-VCF** | Sparse-array storage built for variant data | Region and sample slicing, incremental ingest |
-| **BigQuery** | Variants as warehouse tables, loaded with the open-source Variant Transforms tool (Beam on Dataflow); also the engine under the Broad's Genomic Variant Store | Google Cloud estates (see [Google Cloud for HLS](../04-cloud-platforms/02-gcp.md)) |
+| **BigQuery** | Variants as warehouse tables, loaded with the open-source Variant Transforms tool (Beam on Dataflow), whose latest release, v0.11.0, dates from March 2022, so test it before depending on it; also the engine under the Broad's Genomic Variant Store | Google Cloud estates (see [Google Cloud for HLS](../04-cloud-platforms/02-gcp.md)) |
 | **GenomicsDB** | GATK's sparse-array datastore for gVCFs | The joint-genotyping step itself, not general analytics |
 | **AWS HealthOmics variant store** | Service-hosted variant tables | **Legacy only.** Closed to new customers since 7 November 2025 ([AWS HealthOmics](./01-healthomics.md)) |
 
@@ -105,7 +105,7 @@ A variant row says what was observed. Whether it matters comes from annotation, 
 
 | Source | What it adds | Change cadence to design for |
 | --- | --- | --- |
-| **Ensembl VEP** | Predicted consequence on transcripts and proteins, overlapping genes, and deleteriousness predictions (for example AlphaMissense, CADD, SpliceAI) | Tied to Ensembl releases (release 116, June 2026, at the time of writing); results depend on the release and cache used |
+| **Ensembl VEP** | Predicted consequence on transcripts and proteins, overlapping genes, and deleteriousness predictions (for example AlphaMissense, CADD, SpliceAI) | Results depend on the release and cache used. Ensembl 116 (June 2026) was the last release on the classic platform (see below) |
 | **ClinVar** | Submitted clinical assertions about variants | FTP files refresh weekly (usually Mondays) and monthly (usually the first Thursday), and only the monthly release is archived |
 | **gnomAD** | Population allele frequencies; v4.1 (April 2024) covers 730,947 exomes and 76,215 genomes | Occasional releases that change frequencies; check which reference build the release you load is on |
 
@@ -113,6 +113,7 @@ Design rules that follow:
 
 - **Keep annotation in separate, versioned tables** keyed by reference build, chromosome, position, reference allele and alternate allele, and join at query time. Baking annotation into variant rows forces a rewrite of the largest table whenever ClinVar updates.
 - **Normalise before you join.** The same indel can be written at several positions; left-align and split multi-allelic records in both the variant and annotation tables, or the join silently misses.
+- **Plan how you will name the VEP annotation version.** New Ensembl data now arrives [only through the new platform](https://www.ebi.ac.uk/about/news/updates-from-data-resources/ensembl-116-release/), which labels integrated releases by year and month, such as [2026-07](https://www.ensembl.info/2026/08/07/the-2026-07-integrated-release-is-now-available-on-the-new-ensembl/), and has already removed an earlier one from the live site. Record the VEP software version, the cache or geneset release and that label, and keep your own copy of the cache you used.
 - **Record the source version on every result.** "Pathogenic in ClinVar" is only meaningful with the release date. A variant's classification can change, so a clinical system needs a re-annotation job and a policy for what happens when a previously reported variant is reclassified.
 - **ClinVar files are not immutable.** NCBI notes it may modify released files to remove personal information submitted by mistake, so store the file checksum with the release date.
 

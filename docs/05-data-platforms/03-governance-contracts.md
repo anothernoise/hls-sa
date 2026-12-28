@@ -1,6 +1,6 @@
 # Governance & data contracts
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -82,6 +82,21 @@ raw PHI. Researchers work only on the de-identified view, built by the methods i
 [De-identification and consent](../03-compliance/04-deidentification-consent.md). The officer who
 reviews access does not need the data itself.
 
+### Consent, purpose of use and sensitive categories
+
+The matrix says who may see which rows and columns. It does not say for what purpose, or which
+records carry extra legal limits. Add two controls:
+
+- **Tag sensitive categories at ingestion**, such as substance use disorder records from a 42 CFR
+  Part 2 program, genetic results and behavioral-health notes, on rows as well as columns, and let
+  row filters read the tag. Part 2 does not require segmentation of records received under a single
+  treatment, payment and operations consent, but its bar on using them in proceedings against the
+  patient still applies, so you need to know which rows came from Part 2 (see
+  [behavioral health data](../03-compliance/07-behavioral-health-data.md)).
+- **Make purpose of use and consent inputs to the policy.** A research view should include only
+  rows whose consent or waiver covers that study, read from a consent table that is kept current
+  (see [consent management](../03-compliance/09-consent-management-architecture.md)).
+
 ### How fine-grained controls are bypassed
 
 A mask is only as strong as the weakest path to the same bytes.
@@ -107,7 +122,9 @@ The Security Rule is shorter here than most design documents assume.
   (policies, procedures, and records of required actions and assessments) for six years.
 - Encryption at rest (§164.312(a)(2)(iv)) and in transit (§164.312(e)(2)(ii)) are *addressable*
   specifications, and the rule names no algorithm. Addressable means you assess and document, not
-  that you may skip it.
+  that you may skip it. A Security Rule proposed in January 2025 would remove the
+  required/addressable distinction; it was not final as of December 2026 (see the status table in
+  the [HIPAA chapter](../03-compliance/00-hipaa.md)).
 
 Keeping access logs for six years on write-once storage is therefore an **organizational policy**.
 It is a sensible one, borrowed from the documentation rule and from the six-year look-back of the
@@ -165,7 +182,14 @@ schema:
         required: true
         quality:
           - type: sql
-            description: Unmapped diagnoses (concept 0) stay under 5 percent.
+            description: Unmapped diagnoses (concept 0) stay under 5 percent of the latest load.
+            query: |
+              SELECT 100.0 * SUM(CASE WHEN {property} = 0 THEN 1 ELSE 0 END) / COUNT(*)
+              FROM {object}
+              WHERE ingest_batch_id = (SELECT MAX(ingest_batch_id) FROM {object})
+            mustBeLessThan: 5
+          - type: sql
+            description: Unmapped diagnoses stay under 5 percent of the whole table.
             query: |
               SELECT 100.0 * SUM(CASE WHEN {property} = 0 THEN 1 ELSE 0 END) / COUNT(*)
               FROM {object}
@@ -174,6 +198,15 @@ schema:
         logicalType: date
         required: true
         classification: restricted
+      - name: ingest_batch_id
+        logicalType: integer
+        required: true
+        description: Load identifier, higher for each later load.
+team:
+  name: clinical-data-engineering
+  members:
+    - username: omop.owner@example.org
+      role: owner
 slaProperties:
   - property: frequency
     value: 1
@@ -184,9 +217,12 @@ slaProperties:
 ```
 
 The 5 percent ceiling and the ten-year retention are example values. Set yours from the baseline
-you measure and from your retention policy.
+you measure and from your retention policy. `ingest_batch_id` is not an OMOP column; it is the
+provenance column from [Data lineage and provenance](./07-data-lineage-provenance.md), which the
+ETL adds.
 
-Enforce it in the pipeline's CI and after each load:
+Run `lint` and `breaking` in the pipeline's CI, and `test` on each new load in a staging schema,
+before it is promoted:
 
 ```bash
 datacontract lint omop_condition_occurrence.odcs.yaml       # is the contract valid?
@@ -198,9 +234,13 @@ datacontract test omop_condition_occurrence.odcs.yaml       # does the data meet
 system. Types are unchanged, so the load succeeds. Half of the new rows find no source-to-concept
 mapping and land with `condition_concept_id = 0`. Without a contract, the first person to notice
 is an epidemiologist whose cohort shrank. With the contract, `datacontract test` fails on the
-unmapped-rate rule on the day of the upgrade, the gold table is not promoted, and the owner named
-in the contract is paged. The fix is a vocabulary mapping; see
+latest-load rule on the day of the upgrade, the load is not promoted, and the pipeline's alert goes
+to the owner named in the contract's `team` block. The fix is a vocabulary mapping; see
 [terminologies](../02-interoperability/03-terminologies.md).
+
+The whole-table rule alone would have passed. With illustrative figures, 10,000 new rows that are
+half unmapped, added to 10 million rows at 2 percent, move the table rate only to about 2.05
+percent. Keep that rule for slow drift, and test the latest load for sudden breaks.
 
 A contract does not replace the OHDSI Data Quality Dashboard. The contract guards the interface
 between producer and consumer on every run; the dashboard assesses the whole database (see
@@ -233,12 +273,13 @@ scaffold (build-out planned), not a working lab. Use this self-contained exercis
 data, for example [Synthea](https://github.com/synthetichealth/synthea) output loaded into a local
 PostgreSQL database.
 
-1. Create a `condition_occurrence` table with at least `person_id`, `condition_concept_id` and
-   `condition_start_date`, and load a few thousand synthetic rows.
+1. Create a `condition_occurrence` table with at least `person_id`, `condition_concept_id`,
+   `condition_start_date` and `ingest_batch_id`, and load a few thousand synthetic rows as batch 1.
 2. Install the Data Contract CLI and save the contract above. Add a `servers` block for your
    database, following the CLI documentation. Run `datacontract lint`, then `datacontract test`.
-3. Break it on purpose: set `condition_concept_id` to 0 for 10 percent of rows and re-run the
-   test. Record which rule failed and what the output tells the on-call engineer.
+3. Break it on purpose: add 100 rows as batch 2 with `condition_concept_id` set to 0 in half of
+   them, and re-run the test. Confirm that the latest-load rule fails while the whole-table rule
+   passes, and record what the output tells the on-call engineer.
 4. Copy the contract to a new version, remove `condition_start_date`, and run
    `datacontract breaking` on the two files.
 5. Write the access matrix for your own platform, then list two bypass paths that apply to it.
@@ -261,7 +302,8 @@ PostgreSQL database.
 2. Name three ways a reader could bypass a column mask, and the control for each.
 3. What does §164.312(b) require, and what does it not say? Which citation actually contains "6 years"?
 4. Which contract format should a new project use, and what happened to the Data Contract Specification?
-5. In the failure walk-through, why did the load succeed, and which rule caught the problem?
+5. In the failure walk-through, why did the load succeed, which rule caught the problem, and why
+   did the whole-table rule miss it?
 6. Where should contracts be placed, and what goes wrong if every table has one?
 
 ## Further reading

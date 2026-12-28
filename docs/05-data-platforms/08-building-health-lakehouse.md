@@ -1,6 +1,6 @@
 # Building a health data lake & lakehouse: a practical guide
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -88,43 +88,54 @@ CREATE TABLE lake.bronze.fhir_resource (
   export_txn_time TIMESTAMP,   -- transactionTime of the export run
   raw_object      STRING,      -- object path of the NDJSON file
   raw_line        BIGINT,
-  body            STRING       -- the resource JSON, unmodified
+  body            STRING,      -- the resource or deletion Bundle JSON, unmodified
+  deleted_id      STRING       -- set only on deletion rows (tombstones): the deleted resource id
 ) USING iceberg
 PARTITIONED BY (source_system, resource_type, day(ingested_at));
 ```
 
 **3. Upsert into silver, newest version wins.** Exports overlap and can contain duplicates, so the
-load must be idempotent.
+load must be idempotent. A deletion row (step 4) competes with the resource versions, so a replay of
+bronze cannot bring a deleted record back. `meta.lastUpdated` is optional in FHIR, so the query
+falls back to the export's transaction time. Silver keeps deleted ids as flagged rows.
 
 ```sql
 MERGE INTO lake.silver.observation AS t
 USING (
-  SELECT source_system, id, last_updated, body, raw_object, raw_line
+  SELECT source_system, id, last_updated, is_deleted, body, raw_object, raw_line
   FROM (
-    SELECT source_system, raw_object, raw_line, body,
-           get_json_object(body, '$.id') AS id,
-           CAST(get_json_object(body, '$.meta.lastUpdated') AS TIMESTAMP) AS last_updated,
-           ROW_NUMBER() OVER (
-             PARTITION BY source_system, get_json_object(body, '$.id')
-             ORDER BY CAST(get_json_object(body, '$.meta.lastUpdated') AS TIMESTAMP) DESC) AS rn
-    FROM lake.bronze.fhir_resource
-    WHERE resource_type = 'Observation' AND ingested_at >= TIMESTAMP '2026-12-20 00:00:00'
+    SELECT *, ROW_NUMBER() OVER (
+             PARTITION BY source_system, id ORDER BY last_updated DESC, is_deleted DESC) AS rn
+    FROM (
+      SELECT source_system, raw_object, raw_line, body,
+             COALESCE(deleted_id, get_json_object(body, '$.id')) AS id,
+             COALESCE(CAST(get_json_object(body, '$.meta.lastUpdated') AS TIMESTAMP),
+                      export_txn_time) AS last_updated,
+             deleted_id IS NOT NULL AS is_deleted
+      FROM lake.bronze.fhir_resource
+      WHERE resource_type = 'Observation' AND ingested_at >= TIMESTAMP '2026-12-20 00:00:00'
+    )
   ) WHERE rn = 1
 ) AS s
 ON t.source_system = s.source_system AND t.id = s.id
 WHEN MATCHED AND s.last_updated > t.last_updated THEN UPDATE SET
-  t.last_updated = s.last_updated, t.body = s.body,
+  t.last_updated = s.last_updated, t.is_deleted = s.is_deleted, t.body = s.body,
   t.raw_object = s.raw_object, t.raw_line = s.raw_line
-WHEN NOT MATCHED THEN INSERT (source_system, id, last_updated, body, raw_object, raw_line)
-  VALUES (s.source_system, s.id, s.last_updated, s.body, s.raw_object, s.raw_line);
+WHEN NOT MATCHED THEN
+  INSERT (source_system, id, last_updated, is_deleted, body, raw_object, raw_line)
+  VALUES (s.source_system, s.id, s.last_updated, s.is_deleted, s.body, s.raw_object, s.raw_line);
 ```
 
 A production silver table also projects the elements you query (code, subject, effective time,
 value) into typed columns.
 
-**4. Apply deletes.** If the manifest has a `deleted` array, remove those resource ids from silver
-and propagate to gold. If the server does not report deletes, an incremental load never removes
-anything. Schedule a periodic full export and reconcile ids.
+**4. Land deletes in bronze.** The manifest's `deleted` array lists files, not ids. Each line in
+those files is a transaction Bundle whose entries have `request.method` `DELETE` and a
+`request.url` such as `Observation/456`. For each entry, write a bronze row with `resource_type`
+and `deleted_id` parsed from the URL, the Bundle line as `body`, and the run's `export_txn_time`.
+The merge in step 3 then flags the silver row, and gold excludes flagged rows. If the server does
+not report deletes, an incremental load never removes anything: schedule a periodic full export,
+compare ids, and write the same rows for the missing ones.
 
 ## File formats, partitioning and clustering
 
@@ -149,8 +160,8 @@ same bytes, and the table's metadata grows with the file count.
 
 ### Why OMOP gold is clustered, not date-partitioned
 
-Earlier editions of this chapter advised partitioning `condition_occurrence` by start-date month.
-That is the wrong default. Look at what OHDSI-generated cohort SQL does: it joins event tables to
+Partitioning `condition_occurrence` by start-date month is a tempting default and usually the wrong
+one. Look at what OHDSI-generated cohort SQL does: it joins event tables to
 a cohort or to `person` on `person_id`, filters on `*_concept_id` through a concept-set table, and
 applies dates **relative to each person's index date**. There is rarely a constant calendar range
 for the engine to prune on, so month partitions cost file fragmentation and give little back.
@@ -171,7 +182,7 @@ own cohort queries before adding it.
 | --- | --- | --- |
 | Transforming at ingest | A parser bug loses data that cannot be recovered | Land raw first; parse from bronze |
 | Non-idempotent loads | Duplicates after a retried or overlapping export | Merge on source and resource id; keep the newest `meta.lastUpdated` |
-| Deletes ignored | Withdrawn or merged records persist in gold | Process the `deleted` array; reconcile with periodic full exports |
+| Deletes ignored | Withdrawn or merged records persist in gold | Land the `deleted` files as bronze tombstones; reconcile with periodic full exports |
 | Small files | Slow planning, rising storage request costs | Partition coarsely; compact on a schedule |
 | Patient identity not resolved | One person appears as several `person_id` values across sources | Resolve identity in silver before OMOP ([patient identity](../02-interoperability/13-patient-provider-identity.md)) |
 | HL7v2 treated as rows too early | Later messages overwrite earlier state with no history | Keep every message; derive current state in silver using message time and event type |

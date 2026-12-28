@@ -1,6 +1,6 @@
 # Genomics workflow orchestration: engines, execution & acceleration
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -72,6 +72,7 @@ profiles {
         process.queue             = 'genomics-spot'
         aws.region                = 'us-east-1'
         aws.batch.maxSpotAttempts = 3
+        aws.batch.cliPath         = '/home/ec2-user/miniconda/bin/aws'   // AWS CLI in a custom AMI
         workDir                   = 's3://amzn-s3-demo-bucket/nf-work'
     }
 }
@@ -86,6 +87,7 @@ What each line is doing for you:
 
 - **`errorStrategy` and `maxRetries`.** Exit statuses 137 to 140 usually mean the task was killed for memory or time. The task is retried, and `memory` grows with `task.attempt`. Any other failure stops the run instead of burning compute on a real bug.
 - **`aws.batch.maxSpotAttempts`.** Lets AWS Batch retry a task whose Spot instance was reclaimed. Its default is 0, so without this line a Spot reclaim is a task failure.
+- **`aws.batch.cliPath`.** Tasks move inputs and outputs to and from S3 with the AWS CLI, which the default AMI and most tool images do not provide. Install it in a custom AMI and point to it here, or put it in every container image. The [alternative](https://docs.seqera.io/nextflow/reference/executor/aws-batch) is Wave with the Fusion file system, which needs neither.
 - **`workDir`.** A shared file system on Slurm, an S3 prefix on AWS Batch. The AWS Batch executor requires every process to declare a container image.
 - **`-resume`.** Reuses cached task results from the work directory, so a failure at hour nine does not repeat hours one to eight.
 
@@ -104,7 +106,7 @@ flowchart TB
 
 | Cloud or platform | Execution service | Notes (December 2026) |
 | --- | --- | --- |
-| **AWS** | **AWS Batch**, or **[HealthOmics](./01-healthomics.md)** workflows (managed WDL, Nextflow and CWL runs) | The only hyperscaler with a managed genomics workflow service. HealthOmics can also run Illumina DRAGEN in software mode as a task, and sells prebuilt pipelines from NVIDIA, Sentieon and others as fixed-price Ready2Run workflows |
+| **AWS** | **AWS Batch**, or **[HealthOmics](./01-healthomics.md)** workflows (managed WDL, Nextflow and CWL runs) | The only hyperscaler with a managed genomics workflow service. HealthOmics can also run Illumina DRAGEN in software mode as a task: you bring the Illumina licence, and because each task [validates it over the internet](https://docs.aws.amazon.com/omics/latest/dev/workflows-illumina-dragen.html), the run needs VPC networking with a NAT gateway instead of the default restricted mode. It sells prebuilt pipelines from NVIDIA, Sentieon and others as fixed-price Ready2Run workflows |
 | **Google Cloud** | **Batch** | Cloud Life Sciences was shut down in July 2025; pipelines or tutorials that call it must move to Batch. See [Google Cloud for HLS](../04-cloud-platforms/02-gcp.md) |
 | **Azure** | **Azure Batch**, or **Azure CycleCloud** for Slurm-style clusters | Microsoft Genomics was retired in January 2025 and the Cromwell on Azure project is archived, so there is no managed genomics service. See [Azure for HLS](../04-cloud-platforms/03-azure.md) |
 | **DNAnexus** | A managed genomics platform with its own workflow runtime; WDL and CWL through dxCompiler, plus Nextflow pipelines | Its regions run on **AWS, Azure and Oracle Cloud Infrastructure**; Google Cloud is not among them. It hosts the UK Biobank Research Analysis Platform in a dedicated AWS London region. Check DNAnexus's own documentation for current compliance attestations |
@@ -143,7 +145,7 @@ How to choose:
 
 There is no bootcamp repository for this chapter; this exercise uses public upstream material.
 
-1. **Run on the local substrate.** `nextflow run nf-core/rnaseq -profile test,docker --outdir results` runs the public [`nf-core/rnaseq`](https://github.com/nf-core/rnaseq) pipeline on its bundled test data. Open the execution report and find the three most expensive tasks.
+1. **Run on the local substrate.** `nextflow run nf-core/rnaseq -r 3.28.0 -profile test,docker --outdir results` runs the public [`nf-core/rnaseq`](https://github.com/nf-core/rnaseq) pipeline on its bundled test data. Open the execution report and find the three most expensive tasks.
 2. **Break it and resume.** Interrupt the run halfway, start it again with `-resume`, and count how many tasks were served from cache.
 3. **Write a second profile.** Add a `slurm` or `awsbatch` profile following the worked example. List what changes besides the executor: container runtime, work directory, where reference data lives, credentials.
 4. **Acceleration decision.** For a laboratory running 5,000 whole genomes a year that needs pharmacogenomic star alleles, write a half-page recommendation between DRAGEN and Parabricks, naming the two numbers you would need from each vendor before deciding.

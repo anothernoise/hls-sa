@@ -50,9 +50,11 @@ Status of every cell is **as of December 2026**. "—" means no first-party serv
 | Capability | AWS | Google Cloud | Azure | Databricks | Snowflake |
 | --- | --- | --- | --- | --- | --- |
 | **Managed FHIR store** | AWS HealthLake (FHIR R4) | Cloud Healthcare API FHIR stores (DSTU2, STU3, R4, R5) | Azure Health Data Services FHIR service (R4) | — | — |
+| **HL7v2 ingestion** | — (HealthLake takes no HL7v2; run an interface engine or converter) | Cloud Healthcare API HL7v2 stores (you run the MLLP adapter and the FHIR conversion) | — (FHIR service `$convert-data` converts messages; you run the MLLP endpoint) | — | — |
 | **Genomics workflows** | AWS HealthOmics (workflows and sequence storage) | — (run Nextflow or dsub on Batch) | — (run pipelines on Azure Batch or CycleCloud) | — (runs on Spark clusters) | — |
 | **Clinical NLP** | Amazon Comprehend Medical | — (Gemini models; open MedGemma) | Text Analytics for health (Azure Language) | — (partner libraries or hosted models) | — (Cortex AI functions, general purpose) |
 | **Medical imaging / DICOM** | AWS HealthImaging | Cloud Healthcare API DICOM stores | Azure Health Data Services DICOM service | — | — |
+| **De-identification** | Comprehend Medical `DetectPHI` (detects PHI; you redact) | Cloud Healthcare API de-identification (dataset, FHIR and DICOM stores) | Azure Health Data Services de-identification service (text); FHIR service de-identified export | — (partner libraries) | — (general-purpose `AI_REDACT` and masking) |
 | **Data lakehouse** | S3 and S3 Tables (Iceberg) | BigQuery and Cloud Storage | OneLake (Microsoft Fabric) on ADLS Gen2 | Delta Lake (native) | Snowflake tables and Apache Iceberg tables |
 | **Data warehouse** | Amazon Redshift | BigQuery | Fabric Data Warehouse | Databricks SQL | Snowflake (native) |
 | **Data governance** | AWS Lake Formation | Knowledge Catalog (formerly Dataplex) | Microsoft Purview | Unity Catalog | Snowflake Horizon Catalog |
@@ -60,7 +62,7 @@ Status of every cell is **as of December 2026**. "—" means no first-party serv
 | **Foundation models** | Amazon Bedrock | Gemini platform (Gemini, Model Garden) | Azure OpenAI in Microsoft Foundry | Foundation Model APIs (Databricks-hosted) | Cortex AI functions |
 | **HIPAA BAA** | Yes, eligible services only | Yes, covered products only | Yes, through the Product Terms | Yes, with the compliance security profile | Yes, signed BAA; Business Critical edition is the one built for PHI |
 
-Three cells changed materially since earlier editions of this map, and each of them is a place where an older slide deck will mislead you:
+Three cells are places where an older slide deck will mislead you:
 
 - **Google Cloud has no first-party clinical NLP API.** The Healthcare Natural Language API was shut down on 27 May 2026; Google points customers to a generally available Gemini model instead. See [GCP for HLS](./02-gcp.md).
 - **Google Cloud and Azure have no managed genomics service.** Cloud Life Sciences was shut down in July 2025 (Batch is the successor) and Microsoft Genomics was retired in January 2025. Only AWS still sells a purpose-built genomics service, and its variant and annotation stores are closed to new customers.
@@ -121,12 +123,12 @@ These are starting points, not rules. Validate each against the customer's actua
 
 - The team is data-science-heavy and already uses BigQuery.
 - They want one API for FHIR, HL7v2 and DICOM with streaming of FHIR resources into the warehouse.
-- The use case is generative AI over clinical text and they accept building on general Gemini models plus their own evaluation, because the healthcare-specific AI services have been withdrawn. The [`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) repository is a general RAG starter you can adapt.
+- The use case is generative AI over clinical text, it clears Google's generative AI terms (which [bar clinical purposes](./02-gcp.md#generative-ai-on-clinical-data)), and they accept building on general Gemini models plus their own evaluation, because the healthcare-specific AI services have been withdrawn. The [`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) repository is a general RAG starter you can adapt.
 
 ### Choose Azure when…
 
 - The customer is a health system committed to Microsoft identity and productivity tools (Entra ID, Teams, Microsoft 365) and to Power BI or Fabric for analytics.
-- They need managed FHIR and DICOM services plus a managed text de-identification service in the same workspace.
+- They need managed FHIR and DICOM services plus a separate managed text de-identification service in the Azure Health Data Services family. It is its own Azure resource, not part of the workspace, so set up its access, networking and infrastructure code separately.
 - Do not choose Azure for device ingestion on the strength of the MedTech service; it is deprecated.
 - Epic hosting is not a differentiator. Microsoft and AWS both publish offerings for hosting Epic.
 
@@ -159,13 +161,14 @@ A regional health system (Epic on-premises, Microsoft 365, a six-person data tea
 | Existing contracts and identity | 25 | 2 | 2 | 5 | 4 |
 | Managed FHIR API for the patient app | 15 | 4 | 4 | 4 | 4 (uses the Azure FHIR service) |
 | OMOP analytics fit for a SQL-first team | 20 | 3 | 4 | 3 | 4 |
-| Generative AI path with a BAA | 15 | 4 | 4 | 4 | 4 |
+| Generative AI path with a BAA | 15 | 4 | 4, only if the use passes the terms gate | 4 | 4 |
 | Lifecycle risk of the services in the design | 15 | 4 | 2 | 4 | 4 |
 | Team skills and hiring | 10 | 2 | 2 | 4 | 3 |
 | **Weighted total (out of 500)** | 100 | **310** | **300** | **405** | **390** |
 
 How to read it:
 
+- Check each vendor's terms of use as a pass/fail gate before scoring. Google's [generative AI terms](https://cloud.google.com/terms/service-terms) bar use for clinical purposes, and drafting a discharge summary may count. Get a written legal reading first: if it fails, the Google design is out for this use case, whatever its total.
 - The arithmetic is weight times score, summed. For Azure: 25×5 + 15×4 + 20×3 + 15×4 + 15×4 + 10×4 = 405.
 - "Lifecycle risk" is scored from the retirement table above, and only designs the customer can actually deploy are scored. A new customer cannot deploy the managed Fabric healthcare solution (closed to new customers from 1 October 2026), so the Azure column is a design on the FHIR service and plain Fabric with the team's own OMOP transformations.
 - The two leading options are within 15 points. A gap that small is not a decision. It tells you the choice turns on one or two criteria, so run a proof of concept on those (here: OMOP transformation effort and the team's comfort with Spark) instead of arguing about the total.
@@ -173,7 +176,7 @@ How to read it:
 
 ## Failure modes of a capability map
 
-- **Stale cells.** An earlier edition of this map had at least six stale or wrong cells when it was independently reviewed in November 2026. Put a review date on any copy you hand to a customer.
+- **Stale cells.** A map like this goes out of date within months. Put a review date on any copy you hand to a customer.
 - **Region and edition gaps.** A service that exists may not exist in the customer's region, sovereign cloud or contract edition. HealthOmics offers workflows in more regions than it offers storage; Snowflake positions Business Critical edition for PHI; Databricks needs the compliance security profile.
 - **Designing around a thin layer.** A healthcare-branded accelerator saves weeks at the start and costs months when it is withdrawn. Prefer designs where the healthcare layer can be replaced by open formats and the platform's general services.
 - **Confusing "has a service" with "fits the workload".** A managed FHIR store is built for transactional API access: HealthLake's default search quota, for example, is 100 requests per second per data store. That is fine for a patient app and wrong as an analytics engine. Read the quota page before the architecture review, not after.

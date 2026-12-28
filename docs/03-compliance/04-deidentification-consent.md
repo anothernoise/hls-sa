@@ -54,7 +54,7 @@ Remove **all 18 specified identifiers** (names, geographic subdivisions smaller 
 
 ### Expert Determination
 
-A qualified statistician applies and documents methods showing the **re-identification risk is very small**. More flexible (you can retain useful detail like full dates) but requires expertise and documentation. Use it when Safe Harbor strips data you genuinely need for the analysis.
+A qualified expert, meaning a person with appropriate knowledge of and experience with accepted statistical and scientific methods (no particular degree is required), applies and documents methods showing the **re-identification risk is very small**. More flexible (you can retain useful detail like full dates) but requires expertise and documentation. Use it when Safe Harbor strips data you genuinely need for the analysis.
 
 ### Limited data set: the third option
 
@@ -155,7 +155,7 @@ Consent is a distinct axis from de-identification — and often a better-enginee
 - **Withdrawal** — under GDPR, consent can be withdrawn; the system must be able to stop processing and, where required, delete. Design for this before you smear data across immutable backups and an OMOP warehouse (see [GDPR & data residency](./03-gdpr-residency.md)).
 - **IRB oversight** — research use of patient data typically requires Institutional Review Board approval; the IRB protocol defines allowed use, which your access controls should mirror.
 
-**HIPAA authorisation is not informed consent.** Informed consent (45 CFR 46.116 for federally regulated human-subjects research) is agreement to take part in a study. A HIPAA **authorisation** (§164.508) is permission to use or disclose PHI. One form often carries both, but your system should record them as two permissions. Without an authorisation, the main HIPAA routes for research are:
+**HIPAA authorisation is not informed consent.** Informed consent is agreement to take part in a study: 45 CFR 46.116 for federally regulated human-subjects research, and 21 CFR Part 50, with IRB review under Part 56, for FDA-regulated clinical investigations. A HIPAA **authorisation** (§164.508) is permission to use or disclose PHI. One form often carries both, but your system should record them as two permissions. Without an authorisation, the main HIPAA routes for research are:
 
 | Route | What it allows |
 | --- | --- |

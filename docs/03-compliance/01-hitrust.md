@@ -19,6 +19,8 @@ Four terms recur. A **requirement statement** is the unit you are assessed on. *
 
 The key distinction from [HIPAA](./00-hipaa.md): HIPAA is a law that tells you *what* outcomes to achieve but is deliberately vague about *how*. HITRUST is a **prescriptive framework with a third-party certification** that tells you exactly which controls to implement and proves to customers that you did. For a B2B HLS vendor, "we are HITRUST certified" is often a precondition for selling to a health system — it short-circuits the customer's own lengthy security review.
 
+**HITRUST certification is not HIPAA compliance.** HHS [does not endorse or recognise private certifications](https://www.hhs.gov/hipaa/for-professionals/faq/are-we-required-to-certify-our-organizations-compliance-with-the-standards/index.html) for the Security Rule, and a certificate does not remove any legal obligation. Never tell a customer that it settles HIPAA.
+
 ```mermaid
 flowchart TB
   HIPAA["HIPAA (law)<br/>'protect PHI'"] --> HITRUST
@@ -103,6 +105,7 @@ Plan backwards from the date a customer needs the certificate. The Assessment Ha
 | Validated-assessment fieldwork lasts at most 90 days | Book the assessor early and have evidence ready |
 | HITRUST reviews the submission before it issues the certification | Do not promise the certificate for the day fieldwork ends |
 | For r2, the interim assessment is submitted in the 90 days before the one-year anniversary | Budget it in year one |
+| If the renewal will be late, a [bridge assessment](https://hitrustalliance.net/advisories/haa-2020-004-hitrust-csf-bridge-assessments) can give a 90-day bridge certificate | A fallback with eligibility conditions and a submission window. The 90 days come out of the next certification's validity |
 
 **Cost** has four lines: HITRUST's own fees (MyCSF and report fees), the external assessor, your team's time, and remediation. The last is the hardest to predict. As a rough guide only, one audit vendor's published estimates ([Thoropass, June 2025](https://www.thoropass.com/blog/hitrust-audit-cost-a-guide)) are:
 
@@ -123,6 +126,7 @@ The lab for this chapter is the [HITRUST evidence pack lab](./08-hitrust-evidenc
 - **Scope narrowly and explicitly.** The assessment covers the systems you declare. A small, well-bounded PHI environment is cheaper to certify and to keep certified than "the whole company".
 - **Pick the assessment your customers will accept**, then confirm it in writing with the two or three largest. Do not assume r2.
 - **Choose certified, in-scope cloud services** for anything touching PHI, so the SRM works in your favour.
+- **Keep the HIPAA risk analysis as a separate deliverable.** HITRUST evidence can feed it but does not replace it ([HIPAA](./00-hipaa.md)).
 - **Write policy and procedure as you build.** For r2 they are 35% of every score.
 - **Automate evidence from day one** ([evidence pack lab](./08-hitrust-evidence-lab.md)). Operating evidence cannot be created retroactively.
 - **Trade-off:** r2 gives the strongest signal but costs the most to obtain and to maintain (interim assessment, two-year cycle, measured and managed levels). i1 is fixed-scope and faster, but some customers will not accept it for high-volume PHI.

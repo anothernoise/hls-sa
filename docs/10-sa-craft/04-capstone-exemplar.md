@@ -20,11 +20,11 @@ The company, its volumes and its budget are fictional. Regulatory statements are
 
 **Problem.** MedBridge Health runs a patient-facing app and a clinician portal, integrates with hospital EHRs, and wants AI features and real-world-evidence (RWE) partnerships. It serves US and Canadian patients and is opening a pilot in Germany next year.
 
-**Scope.** In: patient app, clinician portal, EHR ingestion, one AI feature, an RWD/RWE data layer. Out: billing and revenue-cycle systems, and the EHR itself.
+**Scope.** In: patient app, clinician portal, EHR ingestion, one AI feature, an RWD/RWE data layer. Out: billing and revenue-cycle systems, and the EHR itself. At pilot the AI feature is switched on for US patients only; the Canadian and German stacks disable it by a per-region setting until in-region inference exists, and their portals show the chart without it.
 
 **Stakeholders.** Clinicians (chart access, alert burden), patients (access, consent), privacy officer, CISO, CFO, RWE research partners, and the partner hospitals' integration teams.
 
-**Functional requirements (excerpt).** FR-01: clinicians can search a patient's problems and medications in the portal. FR-02: patients can view their own record and message their care team. FR-03: the platform ingests HL7v2 ADT and results, and FHIR, from partner EHRs. FR-04: the portal shows a generated summary of the patient's chart to the clinician.
+**Functional requirements (excerpt).** FR-01: clinicians can search a patient's problems and medications in the portal. FR-02: patients can view their own record and message their care team. FR-03: the platform ingests HL7v2 ADT and results, and FHIR, from partner EHRs. FR-04: the portal shows a generated summary of the patient's chart to the clinician (US only at pilot).
 
 **Non-functional requirements (excerpt; see the [discovery template](./00-discovery-requirements.md)):**
 
@@ -50,20 +50,33 @@ flowchart LR
   Sys -->|"tokenized extract"| Partner["RWE research partner"]
 ```
 
-One regional stack per jurisdiction, identical by construction:
+One regional stack per jurisdiction, with identical code and infrastructure; only configuration differs, such as whether the summary service is on:
 
 ```mermaid
 flowchart TB
   EHR["Hospital EHR<br/>interface engine"] -->|"HL7v2 over MLLP, VPN"| Conv["MLLP adapter and<br/>HL7v2 to FHIR pipeline"]
+  EHR -->|"FHIR over TLS"| Ing["FHIR ingestion API"]
   Conv --> Store["Regional FHIR store"]
-  Store -->|"SMART on FHIR"| Apps["Portal and patient app<br/>backends"]
+  Ing --> Store
+  User["Clinician or patient"] --> GW["API gateway"]
+  IdP["Authorization server<br/>[SMART]"] -.->|"issues tokens"| User
+  GW --> Apps["Portal and patient app<br/>backends"]
+  Store -->|"SMART on FHIR"| Apps
   Store -->|"patient-scoped read<br/>at request time"| Sum["Chart-summary service<br/>self-hosted model"]
   Sum --> Apps
   Store -->|"streaming export"| Lake["Regional lakehouse<br/>OMOP"]
-  Lake -->|"tokenized, de-identified"| Share["Secure data share"]
+  Lake --> Consent["Consent filter<br/>opt-in and withdrawals"]
+  Consent --> Token["Tokenization and<br/>de-identification"]
+  Token --> Share["Secure data share"]
+  Apps -.->|"AuditEvent: user and patient"| Audit["Audit store<br/>[write-once]"]
+  Store -.->|"data access logs"| Audit
 ```
 
 The summary service reads the patient's resources from the FHIR store when the chart is opened. It does not read the lakehouse, so analytics latency cannot make the summary stale.
+
+**Who writes the audit record.** The portal and app backends know the end user, so they write one FHIR AuditEvent per access, summary requests included, naming user and patient. The FHIR store's own record is Cloud Audit Logs: [Data Access logs are off by default](https://docs.cloud.google.com/logging/docs/audit/configure-data-access) and must be enabled, and they name the calling principal, which for a backend is its service account, not the end user. Both go to the write-once store.
+
+**Consent before export.** Where consent is the basis (Germany, and wherever a Canadian contract requires it), the consent filter passes only patients with a current consent for that purpose and drops those who have withdrawn. A negative test with a non-consented and a withdrawn patient runs in the build and before each release of data. The partner contract says what happens to data already shared.
 
 ## 3. Key ADRs
 
@@ -85,9 +98,10 @@ The summary service reads the patient's resources from the FHIR store when the c
 | Control | Regime | How |
 | --- | --- | --- |
 | Region-pinned storage, logs, backups and inference | Contracts; GDPR transfer rules; Canadian provincial expectations | ADR-01, ADR-03; organization policy blocks resource creation outside the allowed regions |
-| Lawful basis in Germany | GDPR Articles 6 and 9 | Each purpose needs an Article 6 lawful basis **and** an Article 9(2) condition. Care: 6(1)(b) or (f) with 9(2)(h). RWE secondary use: consent under 6(1)(a) and explicit consent under 9(2)(a), recorded per patient ([consent architecture](../03-compliance/09-consent-management-architecture.md)). Counsel confirms who is controller for each. The European Health Data Space is a planning driver: its secondary-use rules start for most data categories in March 2029 |
+| Lawful basis in Germany | GDPR Articles 6 and 9 | Each purpose needs an Article 6 lawful basis **and** an Article 9(2) condition. Care: 6(1)(b) or (f) with 9(2)(h). RWE secondary use: consent under 6(1)(a) and explicit consent under 9(2)(a), recorded per patient and enforced before export ([consent architecture](../03-compliance/09-consent-management-architecture.md)). Counsel confirms who is controller for each. The European Health Data Space is a planning driver: its secondary-use rules start for most data categories in March 2029 |
 | Cloud processing of German health data | § 393 SGB V (providers, statutory health and care insurers, and their processors) | Processing in an allowed location (Germany, the EU, or an equivalent or adequate country) by a body with a German establishment; a current C5 Type 2 attestation or accepted equivalent; the customer-side criteria in the report implemented. Before the pilot, check that Google's report covers the services used, and settle with counsel whether MedBridge needs its own attestation |
 | Canadian privacy and health privacy | PIPEDA or provincial law; provincial health-privacy laws such as Ontario's PHIPA | Roles (custodian or its agent) and consent terms set in hospital contracts; breach reporting procedure; residency by ADR-01 |
+| Impact assessments | GDPR Article 35; Quebec's private-sector privacy act, sections 3.3 and 17; hospital contracts | A data protection impact assessment for the German pilot (large-scale health data and, later, an AI feature). A Canadian privacy impact assessment: Quebec requires one for a project to build a system that handles personal information, and before that information leaves the province, which matters if Toronto rather than Montréal hosts or backs up Quebec residents' data. Owner: privacy officer; signed off before each launch and revisited when the summary is switched on |
 | Business associate agreements | HIPAA | Cloud provider only; no model vendor (ADR-03) |
 | De-identified, tokenized sharing | HIPAA de-identification; GDPR | ADR-05; expert determination before the first US release ([de-identification](../03-compliance/04-deidentification-consent.md)). Under GDPR, tokenized data is pseudonymised and still personal data, so the Article 6 and 9 basis still applies |
 | Audit logging and review | HIPAA §164.312(b), §164.308(a)(1)(ii)(D) | FHIR AuditEvent per access, write-once regional storage, weekly review ([security review](./02-security-review.md)) |
@@ -102,7 +116,7 @@ The summary service reads the patient's resources from the FHIR store when the c
 | 3. Supports or recommends to a clinician | Met: FDA lists patient data reports and summaries here, and the summary gives no specific diagnostic or treatment output or directive (ADR-06) |
 | 4. Clinician can independently review the basis | Designed for: every statement links to its source resource (NFR-05), the labelling describes the inputs, method and validation, and the use is not time-critical |
 
-The position MedBridge takes is that a cited summary of the record, with no specific diagnostic or treatment output or directive, is not a device function. A later "suggested next steps" feature would not by itself break it: FDA's January 2026 guidance lists follow-up or next-step options for the clinician to consider under criterion 3. A directive, an alert or other time-critical output, or output whose basis the clinician cannot check would break it. The last is the weak point, because a generative model's reasoning cannot be inspected, so criterion 4 rests on every statement being checkable against its source. The intended-use statement is therefore written down, product changes are checked against it, and regulatory counsel signs the determination. Counsel asks the same question for Canada under Health Canada's rules for software as a medical device, and for the German pilot under the EU Medical Device Regulation. If the EU answer is a device that needs a notified body (class IIa or higher under Rule 11), the EU AI Act treats the feature as high-risk under Article 6(1), with obligations from 2 August 2028; a self-declared class I device is not high-risk by that route ([EU AI Act](../06-ai-ml/06-eu-ai-act.md)). Outside the high-risk tier, the Act's transparency and AI-literacy duties may still apply.
+The position MedBridge takes is that a cited summary of the record, with no specific diagnostic or treatment output or directive, is not a device function. A later "suggested next steps" feature would not by itself break it: FDA's January 2026 guidance lists follow-up or next-step options for the clinician to consider under criterion 3. A directive, an alert or other time-critical output, or output whose basis the clinician cannot check would break it. The last is the weak point, because a generative model's reasoning cannot be inspected, so criterion 4 rests on every statement being checkable against its source. The intended-use statement is therefore written down, product changes are checked against it, and regulatory counsel signs the determination. Before the summary is switched on elsewhere, counsel asks the same question for Canada under Health Canada's rules for software as a medical device, and for Germany under the EU Medical Device Regulation. If the EU answer is a device that needs a notified body (class IIa or higher under Rule 11), the EU AI Act treats the feature as high-risk under Article 6(1), with obligations from 2 August 2028; a self-declared class I device is not high-risk by that route ([EU AI Act](../06-ai-ml/06-eu-ai-act.md)). Outside the high-risk tier, the Act's transparency and AI-literacy duties may still apply.
 
 **AI transparency after HTI-5.** An earlier version of this exemplar planned to emit the "source attributes" that ONC's HTI-1 rule required of certified health IT. The HTI-5 final rule (effective 28 December 2026) removed those requirements, and MedBridge is not a certified EHR developer in any case. The model card stays, because partner hospitals' AI governance committees ask for one by contract ([MLOps governance](../06-ai-ml/04-mlops-governance.md), [regulated AI artifacts](../06-ai-ml/07-regulated-ai-artifacts.md)).
 
@@ -138,6 +152,7 @@ Following the [security review](./02-security-review.md) method:
 | Summary service | PHI leaves the region | No outbound network route from the inference nodes |
 | Logs | PHI reaches a tool in another region | Regional log sinks; redaction at source ([observability](./07-observability-for-clinical-platforms.md)) |
 | RWE share | Re-identification | Tokenization, expert determination, contractual ban on linkage |
+| RWE share | Export without consent | Consent filter before the share; negative tests for non-consented and withdrawn patients |
 
 Downtime: if the summary service fails, the portal shows the chart without it. If a regional FHIR store is unavailable, clinicians fall back to the hospital EHR, which remains the system of record.
 
@@ -145,7 +160,7 @@ Downtime: if the summary service fails, the portal shows the chart without it. I
 
 - **Clinician:** "The summary appears when you open the chart, shows when it was built, and links every line to the record. It does not tell you what to do."
 - **CISO:** "Each country's data, logs and AI processing stay in that country's region. The model runs inside our network with no outbound route. Every access is logged and reviewed."
-- **CFO:** "About $5,000 a month in cloud cost at pilot scale, against a $15,000 ceiling. AI compute roughly triples when Canada and Germany go live, and people cost more than cloud."
+- **CFO:** "About $5,000 a month in cloud cost at pilot scale, against a $15,000 ceiling. AI compute roughly triples when the summary is switched on in Canada and Germany, and people cost more than cloud."
 
 ## Self-scoring against the rubric
 

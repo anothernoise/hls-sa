@@ -78,13 +78,19 @@ hazards:
 | --- | --- | --- |
 | Distribution shift | Model trained pre-pandemic underperforms on a changed patient mix | Ongoing drift monitoring (below) |
 | Subgroup underperformance | Model performs worse on a demographic underrepresented in training data | Mandatory subgroup validation before release |
-| Automation bias / over-reliance | Clinician defers to the model even when it's wrong | Confidence/explanation surfaced in the UI; human-factors testing |
+| Automation bias / over-reliance | Clinician defers to the model even when it's wrong | Human-factors testing with deliberately wrong outputs; independent assessment before the output is shown, where the workflow allows |
 | Silent failure | Model returns a plausible-looking but wrong output with no error signal | Output range/sanity checks; confidence thresholds that trigger a "low confidence" flag |
 
 Each row needs a severity/probability estimate, the control measure, and a documented residual-risk
 acceptability judgment — the same discipline as a medical-device risk file, just with AI-specific
 rows added. See [AI risk & mitigation](./08-ai-risk-mitigation.md) for the full taxonomy that
 populates this file, including proxy-label bias, feedback loops, and GenAI-specific failure modes.
+
+Do not count a displayed confidence score or explanation as a control until summative
+human-factors testing shows that users catch wrong outputs with it. In a randomized vignette
+study ([Jabbour et al., JAMA 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10731487)),
+image-based explanations did not significantly offset the harm from systematically biased
+predictions.
 
 ### 3. Validation Plan
 
@@ -124,6 +130,15 @@ Two failure modes to design against: **test-set decay** — every time a held-ou
 to pick between model versions it becomes a little less held-out, so keep a locked set that
 only the release gate touches — and **threshold drift between plan and product**, where the
 operating threshold shipped is not the one the acceptance criteria were written for.
+
+**The data management record.** Keep it as an annex to the Validation Plan. For the training,
+tuning and test datasets it records source and collection method; sample sizes with and without
+the condition; demographics and prevalence compared with the intended population;
+inclusion, exclusion and removed data; how the three sets are kept separate; and how bias and
+class imbalance were handled.
+[Health Canada's pre-market guidance for machine-learning devices](https://www.canada.ca/en/health-canada/services/drugs-health-products/medical-devices/application-information/guidance-documents/pre-market-guidance-machine-learning-enabled-medical-devices.html)
+asks applicants to consider providing these, and FDA's draft AI guidance has a data management
+section.
 
 ### 4. PCCP (when the model is adaptive)
 
@@ -181,6 +196,12 @@ monitors:
     alert_if: "value < 0.8 * validated_value"
     action: open_investigation
     owner: clinical-ai-governance
+  - name: sensitivity_adjudicated      # missed cases, including never-flagged patients
+    window: 90d
+    by: [site, sex, age_band, race_ethnicity]
+    alert_if: "value < validated_value - 0.05"
+    action: open_investigation
+    owner: clinical-ai-governance
   - name: input_missing_rate
     feature: lactate
     window: 7d
@@ -198,7 +219,12 @@ rollback:
 revalidation_cadence: quarterly
 ```
 
-The operational catch is **label delay**: outcome-based monitors (PPV, calibration) only
+PPV looks only at flagged patients, so it cannot show sepsis the model missed, in one group
+or overall. The sensitivity monitor needs cases found independently of the score: adjudicate
+patients who meet the sepsis definition in use, flagged or not. Its window is longer because
+each subgroup has few cases.
+
+The operational catch is **label delay**: outcome-based monitors (PPV, sensitivity, calibration) only
 update once the outcome is known and adjudicated, which can be days or weeks. Input monitors
 (missingness, feature distributions, alert volume) are the early warning; do not rely on
 outcome metrics alone.
@@ -237,8 +263,8 @@ December 2026).
 | Audience | What it asks for | Artifacts it draws on |
 | --- | --- | --- |
 | **FDA** (device pathway) | Marketing submission, optional PCCP, a quality system — since 2 February 2026 the Quality Management System Regulation, which incorporates ISO 13485:2016 — and Part 803 reporting | All six, plus the ordinary device file |
-| **EU notified body** (MDR/IVDR plus AI Act) | Technical documentation, risk management, data governance, logging, human oversight, post-market monitoring | All six, plus the ordinary device file with the clinical evaluation report; pre-determined changes documented at assessment play the PCCP role |
-| **Health Canada** | Licence application for Class II-IV machine-learning devices; accepts a PCCP and recommends a model-card-style labelling summary | 1, 3, 4, 5 |
+| **EU notified body** (MDR/IVDR plus AI Act) | Technical documentation, risk management, data governance, logging, human oversight, post-market monitoring | All six (3 carries the data management record), plus the ordinary device file with the clinical evaluation report; pre-determined changes documented at assessment play the PCCP role |
+| **Health Canada** | Licence application for Class II-IV machine-learning devices; accepts a PCCP and recommends a model-card-style labelling summary | 1, 2, 3 (with the data management record), 4, 5 |
 | **Health-system AI governance committee** | No longer supplied through ONC certification after HTI-5; requested by contract | 1, 3 (subgroup results), 5, plus a plain-language summary |
 
 The trade-off to make explicit: a **broad PCCP** buys shipping speed but demands a heavier
@@ -257,7 +283,7 @@ documents them is not extra work — it's the natural output of building the sys
 | Immutable, versioned model registry with data lineage | Mitigates untracked/unauthorized model change | Change-Control Package entries |
 | Subgroup performance dashboards in production | Mitigates undetected bias or fairness degradation over time | Post-Market Monitoring Plan + periodic fairness report |
 | Canary / shadow deployment before full rollout | Mitigates unsafe rollout of a regressed model | Deployment validation evidence inside the Change-Control Package |
-| Confidence score / explanation surfaced in clinician UI | Mitigates automation bias and over-reliance | Human-factors section of the Validation Plan |
+| Clinician UI tested with deliberately wrong outputs, with any confidence score or explanation shown as in the product | Mitigates automation bias and over-reliance | Summative results in the usability engineering file, referenced from the Validation Plan |
 | Pre-specified retraining protocol (a scoped PCCP) | Mitigates the need for a new submission per retrain, without ceding control | PCCP + Modification Protocol evidence log |
 | Immutable audit log of every model input/output | Mitigates inability to investigate an adverse event after the fact | Supports Post-Market Monitoring and any Medical Device Reporting investigation |
 | Automated drift-detection job with a numeric trigger | Mitigates silent performance decay going unnoticed | Post-Market Monitoring Plan trigger log |

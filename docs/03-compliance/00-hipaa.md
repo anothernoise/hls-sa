@@ -131,7 +131,7 @@ Under the **Safe Harbor** method (§164.514(b)(2)), data stops being PHI when al
 
 Two further conditions. Under identifier 3, all ages over 89, and any date element (including year) that reveals such an age, must be removed or grouped into a single "90 or older" category. And the covered entity must have **no actual knowledge** that the remaining information could identify a person.
 
-**Expert Determination** (§164.514(b)(1)) is the alternative: a qualified statistician documents that the re-identification risk is very small. A **limited data set** is a third, intermediate option that keeps dates and some geography under a data use agreement. Both are covered in [De-identification and consent](04-deidentification-consent.md).
+**Expert Determination** (§164.514(b)(1)) is the alternative: a qualified expert documents that the re-identification risk is very small. A **limited data set** is a third, intermediate option that keeps dates and some geography under a data use agreement. Both are covered in [De-identification and consent](04-deidentification-consent.md).
 
 ## The cloud shared-responsibility model in HIPAA context
 

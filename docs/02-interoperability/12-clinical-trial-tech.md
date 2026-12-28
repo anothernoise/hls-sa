@@ -24,7 +24,7 @@ organizations that run most sponsor trials. This chapter covers the systems a tr
 | **eCOA / ePRO** | Outcomes reported by patients, clinicians or observers | Often on patient devices; timestamps and compliance matter |
 | **eConsent** | Informed consent and its versions | Needs proof of which version each subject signed |
 | **eTMF** (trial master file) | Essential documents of the trial | Inspected by regulators |
-| **Safety database** | Serious adverse event cases | Reconciled against the EDC |
+| **Safety database** | Serious adverse event cases | Reconciled against the EDC. Sends individual case safety reports to regulators as ICH E2B(R3) messages |
 | **Central labs, imaging, devices** | Third-party data | Arrive as transfers under a data-transfer specification |
 
 ```mermaid
@@ -74,8 +74,10 @@ reading it. Three pieces are changing that.
   November 2025), so regulators are now implementing it.
 - **CDISC USDM** (Unified Study Definitions Model), developed with TransCelerate's Digital Data
   Flow initiative. It is a data model, controlled terminology and API for a study definition:
-  arms, epochs, visits, the schedule of activities, eligibility criteria. Version 4.0 aligns
-  with ICH M11.
+  arms, epochs, visits, the schedule of activities, eligibility criteria. Version 4.0 aimed at
+  maximum alignment with ICH M11, but [CDISC notes](https://www.cdisc.org/ddf) that the current
+  USDM rules are not fully conformant with the M11 technical specification, so check M11 output
+  for gaps.
 - **HL7 Vulcan's Clinical Trial Protocol guide** represents the protocol in FHIR. As of December
   2026 it is a ballot-stage continuous build, not a published standard.
 
@@ -125,6 +127,14 @@ A Dataset-JSON v1.1 file is one dataset: a header, column metadata and rows as a
 }
 ```
 
+**Safety reports travel separately, in a different standard.** Individual case safety reports
+(ICSRs) go to FDA's Adverse Event Monitoring System as **ICH E2B(R3)** XML. FDA
+[requires it](https://www.fda.gov/drugs/fda-adverse-event-monitoring-system-aems/fda-adverse-event-monitoring-system-aems-electronic-submissions)
+from **1 April 2026** for IND safety reports that commercial sponsors send database-to-database
+through the Electronic Submissions Gateway (ESG NextGen), and from **1 October 2026** for
+postmarketing ICSRs sent through that gateway. A safety integration designed around E2B(R2)
+or study datasets does not meet this.
+
 ## The FHIR bridge: what exists and what you still build
 
 Using EHR data in a trial (eSource, EHR-to-EDC, real-world-data arms) needs a bridge from
@@ -154,7 +164,7 @@ write, validate and maintain the pipeline.
 | `LBTESTCD` / `LBTEST` | GLUC / Glucose | LOINC code translated to CDISC controlled terminology |
 | `LBLOINC` | 14749-6 | `Observation.code`: serum or plasma glucose in moles per volume. A mg/dL result carries a different code, 2345-7 |
 | `LBORRES` / `LBORRESU` | 5.4 / mmol/L | `valueQuantity`, as collected |
-| `LBDTC` | 2026-11-18T08:30 | `effectiveDateTime` in ISO 8601 |
+| `LBDTC` | 2026-11-18T08:30 | `effectiveDateTime` in ISO 8601, as local time at the collection site. The `-05:00` offset is dropped here; SDTM permits it, so set one rule for all sites, record it, and convert first if an EHR sends another time zone |
 
 These are the values in the Dataset-JSON example above (which leaves out `LBLOINC`). The record is
 abbreviated: expected variables such as `VISITNUM` and the standardized results (`LBSTRESC`,

@@ -122,7 +122,7 @@ This excludes BigQuery storage and query charges, Pub/Sub, Dataflow, GKE for the
 A retrieval-augmented design on Google Cloud today is assembled from general parts: documents and embeddings in BigQuery (it has a `VECTOR_SEARCH` function), a Gemini model for generation, and your application code for retrieval, citation and evaluation. Three cautions:
 
 - **MedGemma is a starting point, not a product.** Google states it is not clinical-grade. Using it means you host it, adapt it and validate it, and you own the regulatory analysis if the output informs care. See [FDA SaMD](../06-ai-ml/05-fda-samd.md).
-- **Google's generative AI terms restrict clinical use.** The healthcare search documentation states that customers must not use the generative AI services for clinical purposes; non-clinical research, scheduling and administrative tasks are not restricted. Read the current service terms before designing a point-of-care feature.
+- **Google's generative AI terms restrict clinical use.** The [Service Specific Terms](https://cloud.google.com/terms/service-terms) (section 20(e), "Healthcare Restrictions", as of December 2026) bar using the Generative AI Services in three ways: for clinical purposes (non-clinical research, scheduling and other administrative tasks are not restricted); as a substitute for professional medical advice; or in any manner that is overseen by or requires clearance or approval from a regulatory authority. The third rules out a Gemini model as part of a regulated medical device (SaMD). Read the current terms with legal counsel before designing any clinical or point-of-care feature.
 - **Do not start on Agent Search for healthcare.** It is deprecated with an end date.
 
 The [`RAGonGCP`](https://github.com/anothernoise/RAGonGCP) repository is a general-purpose RAG starter (FastAPI service, grounded answers with citations, evaluation scaffolding, Terraform, and an offline mode that runs without Google Cloud credentials). Its sample corpus is not clinical; the lab below adapts it.
@@ -145,7 +145,7 @@ profiles {
 
 Set `google.location`. The [Nextflow Google plugin](https://github.com/nextflow-io/nextflow/blob/master/plugins/nf-google/src/main/nextflow/cloud/google/GoogleOpts.groovy) reads that option, defaults to `us-central1` and has no `google.region` option, although [Google's own Batch guide](https://docs.cloud.google.com/batch/docs/nextflow) shows `google.region`. Copying that into an EU or Canadian profile would leave jobs running in the United States, a data-residency breach. After the first run, confirm where the jobs ran (for example `gcloud batch jobs list --location=REGION`).
 
-The job's service account needs the Batch Agent Reporter role and access to the work bucket; the user who submits needs Batch Job Editor and Service Account User on that account. Use a dedicated service account, not the Compute Engine default, which carries the Editor role. **GKE** runs long-lived services such as the MLLP adapter. Keep compute in the same region as the storage it reads. See [Sequencing pipelines](../07-genomics/00-sequencing-pipelines.md).
+The job's service account needs the Batch Agent Reporter role and access to the work bucket; the user who submits needs Batch Job Editor and Service Account User on that account. Use a dedicated service account, not the Compute Engine default, which is shared and may carry the Editor role in older organisations (those created after 3 May 2024 [block the automatic grant by default](https://docs.cloud.google.com/iam/docs/service-account-types)). **GKE** runs long-lived services such as the MLLP adapter. Keep compute in the same region as the storage it reads. See [Sequencing pipelines](../07-genomics/00-sequencing-pipelines.md).
 
 ## HIPAA posture on Google Cloud
 
@@ -159,14 +159,14 @@ The job's service account needs the Batch Agent Reporter role and access to the 
 
 - **Lifecycle risk is the main Google-specific risk.** Four health-related services were shut down between July 2025 and May 2026, and a fifth is deprecated with an end date. Mitigate by keeping the durable layer on the stores and BigQuery, and by putting anything built on a healthcare-branded AI service behind your own interface.
 - **Naming churn hides capability.** A feature can look missing because it moved from "Vertex AI" documentation to "Gemini platform" documentation. Search the current documentation by capability and use the naming-change table in the platform's release notes.
-- **The HL7v2 path has more moving parts than the diagram suggests**: adapter, store, Pub/Sub, Dataflow and mappings. Azure's FHIR service offers a `$convert-data` operation, but its default templates are not intended for production, Azure Logic Apps does have an [MLLP connector](https://learn.microsoft.com/en-us/azure/logic-apps/connectors/integrate-healthcare-systems), in public preview and for hybrid deployment only, so it runs on infrastructure you operate. On every cloud, plan to own the MLLP endpoint and the mappings.
+- **The HL7v2 path has more moving parts than the diagram suggests**: adapter, store, Pub/Sub, Dataflow and mappings. Azure's FHIR service offers a `$convert-data` operation, but its default templates are not intended for production. Azure Logic Apps does have an [MLLP connector](https://learn.microsoft.com/en-us/azure/logic-apps/connectors/integrate-healthcare-systems), in public preview and for hybrid deployment only, so it runs on infrastructure you operate. On every cloud, plan to own the MLLP endpoint and the mappings.
 - **Schema depth in BigQuery.** The analytics schemas cap recursive structures and can hit BigQuery's column limit on wide resources. Test with your real profiles and extensions, not with sample data.
 
 ## When Google Cloud is the right call
 
 - The team is data-science-heavy and already uses BigQuery.
 - You want one managed API across FHIR, HL7v2 and DICOM with warehouse streaming for FHIR and DICOM metadata.
-- The AI use case can be built on general Gemini models with your own evaluation, and does not depend on a healthcare-specific API.
+- The AI use case can be built on general Gemini models with your own evaluation, does not depend on a healthcare-specific API, and is allowed by the generative AI terms above.
 
 It is a weaker fit when the customer wants a turnkey clinical NLP API (AWS and Azure still have one) or a managed genomics service.
 
@@ -209,6 +209,7 @@ Success criterion: you can state the retrieval hit rate on your ten questions an
 - [Reference patterns (HL7v2 to FHIR with Dataflow and Whistle)](https://docs.cloud.google.com/healthcare-api/docs/reference-patterns)
 - [Transmitting HL7v2 messages over TCP/IP (MLLP adapter)](https://docs.cloud.google.com/healthcare-api/docs/how-tos/mllp-adapter)
 - [Cloud Healthcare API pricing](https://cloud.google.com/healthcare-api/pricing)
+- [Google Cloud Service Specific Terms (generative AI restrictions)](https://cloud.google.com/terms/service-terms)
 - [CMEK for Cloud Healthcare API datasets](https://docs.cloud.google.com/healthcare-api/docs/cmek)
 - [VPC Service Controls overview](https://docs.cloud.google.com/vpc-service-controls/docs/overview)
 - [HIPAA compliance on Google Cloud](https://docs.cloud.google.com/docs/security/compliance/hipaa)

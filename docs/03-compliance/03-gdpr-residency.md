@@ -65,6 +65,11 @@ The italics matter. Conditions (h), (i) and (j) are not free-standing permission
 - **Data protection officer.** Required when a controller's or processor's core activities are large-scale processing of special categories (Article 37(1)(c)). Most health-data vendors qualify.
 - **Pseudonymisation.** Replacing direct identifiers with keys held separately under technical and organisational controls. GDPR names it as a safeguard, including for research (Article 89(1)).
 - **Data minimisation, purpose limitation, encryption** at rest and in transit.
+- **Data protection by design and by default (Article 25).** Build these measures into the design, and by default process only the data each purpose needs.
+- **Records of processing activities (Article 30).** Keep a register of purposes, data categories, recipients, transfers and retention. The small-organisation exemption does not cover health data.
+- **Rights requests (Article 12(3)).** Answer within one month of receipt, extendable by two further months for complex or numerous requests. The system must be able to find, export and act on one person's data in that time.
+
+Fines (Article 83) reach EUR 10 million or 2% of worldwide annual turnover for duties such as Articles 25, 30 and 33, and EUR 20 million or 4% for breaches of the principles, Article 9, data-subject rights or the transfer rules, whichever amount is higher in each case.
 
 **Is pseudonymised data still personal data?** For the party that holds the key, yes. For a recipient, it depends. In *EDPS v SRB* (Case C-413/23 P, 4 September 2025) the EU Court of Justice rejected the view that pseudonymised data is always personal data for everyone: it is not personal data for a recipient who has no means reasonably likely to be used to re-identify the individuals, while it remains personal data for the controller that pseudonymised it. In practice, treat pseudonymised health data as personal data unless you can document why your recipient cannot re-identify, and expect regulators to test that claim hard for rich clinical or genomic records. See [De-identification and consent](./04-deidentification-consent.md).
 
@@ -78,7 +83,7 @@ The italics matter. Conditions (h), (i) and (j) are not free-standing permission
 
 Two design points. The controller must document every breach, notifiable or not. And notice to individuals is not required where the affected data was unintelligible to anyone not authorised to read it, for example through encryption (Article 34(3)(a)). The 72-hour clock is far shorter than HIPAA's 60 days, so a system serving both follows the GDPR timeline. Health providers in scope of NIS2 also owe a 24-hour early warning for significant cyber incidents ([regional compliance](./05-regional-compliance.md)).
 
-**Pending changes.** The Commission's Digital Omnibus proposal (November 2025) would amend the definition of personal data and Article 33, including a 96-hour deadline and a high-risk threshold for notifying the authority. It is still a proposal. The Council's negotiating mandate of 21 October 2026 keeps the current definition, and Parliament has not adopted its position. Design to the current text.
+**Pending changes.** The Commission's Digital Omnibus proposal (November 2025) would amend the definition of personal data and Article 33, including a 96-hour deadline and a high-risk threshold for notifying the authority. It is still a proposal. The Council's [negotiating mandate of 21 October 2026](https://www.cuatrecasas.com/en/global/intellectual-property/art/digital-omnibus-eu-council-establishes-position) keeps the current definition but would add an Article 25a, under which pseudonymised data is not personal data for a recipient who cannot identify the person. It also supports the 96-hour deadline and high-risk threshold for notifying the authority. Parliament has not adopted its position. Design to the current text.
 
 ## Data residency and cross-border transfers
 
@@ -150,7 +155,7 @@ No lab repository is attached to this chapter. Use this self-contained exercise:
 
 ## Further reading
 
-- GDPR text: [Article 3](https://gdpr-info.eu/art-3-gdpr/) · [Article 9](https://gdpr-info.eu/art-9-gdpr/) · [Article 28](https://gdpr-info.eu/art-28-gdpr/) · [Article 33](https://gdpr-info.eu/art-33-gdpr/) · [Article 34](https://gdpr-info.eu/art-34-gdpr/) · [Article 89](https://gdpr-info.eu/art-89-gdpr/)
+- GDPR text: [Article 3](https://gdpr-info.eu/art-3-gdpr/) · [Article 9](https://gdpr-info.eu/art-9-gdpr/) · [Article 12](https://gdpr-info.eu/art-12-gdpr/) · [Article 25](https://gdpr-info.eu/art-25-gdpr/) · [Article 30](https://gdpr-info.eu/art-30-gdpr/) · [Article 83](https://gdpr-info.eu/art-83-gdpr/) · [Article 28](https://gdpr-info.eu/art-28-gdpr/) · [Article 33](https://gdpr-info.eu/art-33-gdpr/) · [Article 34](https://gdpr-info.eu/art-34-gdpr/) · [Article 89](https://gdpr-info.eu/art-89-gdpr/)
 - [CJEU, Case C-413/23 P, EDPS v SRB (Official Journal notice)](https://eur-lex.europa.eu/eli/C/2025/5551/oj/eng)
 - [EDPB Guidelines 05/2021 on what counts as a transfer](https://www.edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-052021-interplay-between-application-article-3_en)
 - [Faegre Drinker: Trump v. Slaughter and the Data Privacy Framework](https://www.faegredrinker.com/en/insights/publications/2026/9/trump-v-slaughter-implications-of-the-us-supreme-court-ruling-for-eu-us-data-transfers-and-the-data-privacy-framework)

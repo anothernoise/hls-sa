@@ -40,8 +40,9 @@ gives you the governance process, the profile gives you the GenAI risk taxonomy.
 **Version status (December 2026).** AI RMF 1.0, published in January 2023, is still the final
 version. NIST released a draft 2.0 for public comment on 9 December 2026 (comments due 8 February
 2027) and describes it as an update for readability and usability that keeps the overall
-structure; NIST's own pages now title the framework the "SI Risk Management Framework", which is
-the name to search for. Build on the four functions, and re-check the
+structure; NIST's own pages now title the framework the "SI Risk Management Framework" (SI for
+"super intelligence"). It is the successor to the AI RMF rather than a second framework, and
+that is the name to search for. Build on the four functions, and re-check the
 [NIST framework page](https://www.nist.gov/itl/ai-risk-management-framework) before citing a
 version in a contract or policy.
 
@@ -67,13 +68,18 @@ Map one set of controls to all of them rather than running a programme per frame
 | **Proxy / label bias** | The label you can measure isn't the thing you care about | Interrogate the label before the model; test the proxy against the true target across subgroups |
 | **Distribution shift / drift** | Population, coding practice, instruments, or care patterns change post-deployment | Drift monitoring with a numeric trigger; scheduled re-validation independent of drift alarms |
 | **Subgroup underperformance** | Aggregate accuracy hides worse performance for an under-represented group | Subgroup evaluation as a release gate; stratified monitoring in production |
-| **Automation bias** | Clinicians defer to the model even when it is wrong | Surface confidence and rationale; human-factors testing; avoid single-number outputs presented as verdicts |
+| **Automation bias** | Clinicians defer to the model even when it is wrong | Human-factors testing with deliberately wrong outputs; independent assessment before the output is shown, where the workflow allows; monitor override and acceptance rates; avoid single-number outputs presented as verdicts |
 | **Silent failure** | Model returns a plausible, wrong output with no error signal | Input range/sanity checks; confidence thresholds that emit an explicit "low confidence" state |
-| **Alert fatigue from low precision** | A technically "good" model at population scale still floods clinicians | Optimize for positive predictive value at the operating threshold, not AUROC — see [streaming analytics](../08-integration/04-realtime-streaming-analytics.md) |
+| **Alert fatigue from low precision** | A technically "good" model at population scale still floods clinicians | Choose the operating threshold to maximize positive predictive value or net benefit while keeping a clinically agreed minimum sensitivity; report both, since AUROC shows neither — see [streaming analytics](../08-integration/04-realtime-streaming-analytics.md) |
 | **Privacy leakage / memorization** | A model reproduces training data, including PHI, in its output | Train in-boundary; de-identify training data; test for memorization; output filtering |
-| **Adversarial input / prompt injection** | Malicious content in a note or document steers an LLM-based system | Treat retrieved content as untrusted data, never instructions; constrain tool permissions |
+| **Adversarial input / prompt injection** | Malicious content in a note or document steers an LLM-based system | Treat retrieved content as untrusted data, never instructions; constrain tool permissions, require approval for actions and limit egress |
 | **Feedback loops** | Model changes clinician behavior, which changes the data it is retrained on | Track the intervention's effect on the label; never retrain naively on post-deployment data |
 | **Confabulation (GenAI)** | Fluent, confident, fabricated clinical content | Ground in retrieved sources ([RAG](./02-rag-clinical.md)); cite provenance; require human sign-off |
+
+Showing the model's confidence or rationale may help usability, but it is not a proven control
+for automation bias. In a randomized vignette study
+([Jabbour et al., JAMA 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10731487)), image-based
+explanations did not significantly offset the harm from systematically biased predictions.
 
 ## Worked example 1: proxy bias, and why it is the hardest to see
 
@@ -118,7 +124,9 @@ Beyond the table above, LLM-based clinical systems add failure modes with no cla
   and provenance citation are the structural mitigation, not prompt instructions.
 - **Prompt injection through clinical content.** A note, PDF, or retrieved document can carry text
   that an agent interprets as instructions. **Content retrieved from any source is data, never
-  commands** — this is an architectural boundary, and it matters most for
+  commands** — but the model cannot guarantee that separation, so the system must contain the
+  effect of a successful injection with least-privilege tools, human approval for actions and
+  egress limits. This matters most for
   [agentic systems](./03-agentic-ai.md) and [AI agents on FHIR](../02-interoperability/14-ai-agents-on-fhir.md)
   that hold real tool permissions.
 - **Over-broad tool permissions.** An agent that can write to the chart is a different risk class
@@ -218,7 +226,8 @@ Mitigation practices that generalize:
 4. **Give every monitored risk a numeric trigger and a named owner** — an unowned dashboard is not
    a control (the same rule as [regulated AI artifacts](./07-regulated-ai-artifacts.md)).
 5. **Optimize the operating threshold for clinical utility**, not for a headline discrimination
-   metric — precision at the deployed threshold is what clinicians experience.
+   metric: agree a minimum sensitivity with clinicians, maximize precision or net benefit within
+   it, and report both.
 6. **Design the human-oversight path as a real intervention point**, not an acknowledgment click —
    an EU AI Act requirement as well as a safety one (see [EU AI Act](./06-eu-ai-act.md)).
 7. **Retire models deliberately.** "Manage" includes decommissioning; a model nobody owns anymore

@@ -69,18 +69,28 @@ classified?", which a query can answer.
 
 Write the matrix before you write any grant. This one covers a provider organization's lakehouse.
 
-| Role | Bronze (raw feeds) | Silver (identified) | Gold OMOP (identified) | Gold OMOP (de-identified view) |
-| --- | --- | --- | --- | --- |
-| Pipeline service identity | Read, write | Read, write | Read, write | Write |
-| Data engineer | Read in a break-glass session | Masked identifiers | Masked identifiers | Read |
-| Clinical analyst (operations) | None | Row filter by care site | Row filter by care site | Read |
-| Researcher | None | None | None | Read, for an approved study |
-| Privacy or security officer | Metadata only | Metadata only | Metadata only | Audit logs |
+| Role | Bronze (raw feeds) | Silver (identified) | Gold OMOP (identified) | Gold OMOP (de-identified view) | Audit logs |
+| --- | --- | --- | --- | --- | --- |
+| Pipeline identity (one per pipeline, scoped to its inputs and outputs) | Read, write | Read, write | Read, write | Write | None |
+| Data engineer | Read in a break-glass session | Masked identifiers | Masked identifiers | Read | None |
+| Clinical analyst (operations) | None | Masked identifiers, rows filtered by care site | Masked identifiers, rows filtered by care site | Read | None |
+| Authorized clinician | None | Clear text, rows filtered by care site | Clear text, rows filtered by care site | Read | None |
+| Researcher | None | None | None | Read, for an approved study | None |
+| Privacy or security officer | Metadata only | Metadata only | Metadata only | Metadata only | Read |
 
 Three decisions in this matrix deserve a sentence each. Engineers do not get standing access to
 raw PHI. Researchers work only on the de-identified view, built by the methods in
 [De-identification and consent](../03-compliance/04-deidentification-consent.md). The officer who
 reviews access does not need the data itself.
+
+### Who decides: the operating model
+
+Policies need people who own them. Name these for each dataset:
+
+- **Roles.** A *data owner*, accountable for the dataset, who approves access and sets its classification and retention. A *data steward*, who confirms tags and defines quality rules. The platform team implements the decisions as code; the privacy or security officer reviews them.
+- **Access requests.** The request states the role, data and purpose. The owner approves it (research also needs its IRB approval, waiver or data use agreement), and the grant is made through group membership, with an expiry date.
+- **Recertification.** Owners re-confirm grants on a fixed cycle, for example quarterly, including service identities, and remove what is unused. The cycle is your policy; keep the evidence.
+- **Retention and disposal.** Give each dataset a retention period, legal-hold rule and disposal method that also reaches derived tables, extracts and backups, and record each disposal. §164.310(d)(2)(i) requires disposal procedures for ePHI and the media that hold it.
 
 ### Consent, purpose of use and sensitive categories
 

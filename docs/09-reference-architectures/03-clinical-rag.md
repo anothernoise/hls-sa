@@ -22,10 +22,12 @@ Write the intended use first. "Find and quote the current fasting policy" and "r
 | NFR-1 | Every answer cites retrieved passages or says it found nothing | 100%, enforced in code |
 | NFR-2 | PHI only in services under a BAA or self-hosted | No exceptions |
 | NFR-3 | Retrieval obeys the caller's record permissions | Zero cross-patient results on adversarial tests |
-| NFR-4 | Quality gates before each release | Recall at 8 ≥ 0.90; citation precision ≥ 0.95 |
+| NFR-4 | Quality gates before each release | Recall at 8 ≥ 0.90; citation precision ≥ 0.95; groundedness ≥ 0.95; abstention on unanswerable cases ≥ 0.90; false refusal on answerable cases ≤ 5% |
 | NFR-5 | Latency to a displayed answer | p95 under 8 seconds |
 | NFR-6 | Corpus freshness | A retired policy leaves the index within 1 hour |
 | NFR-7 | Degraded mode | Search results without generation when the model is down |
+
+A starting p95 budget for NFR-5, to measure and adjust: permission check and retrieval 0.5 s, reranking 0.5 s, generation 4 s, support check 2 s, application and chart reads 0.5 s. That totals 7.5 s. Stage percentiles do not simply add, so test end to end.
 
 ## Architecture
 
@@ -65,8 +67,10 @@ sequenceDiagram
     O->>O: Verify citations and support
     O-->>U: Answer with sources, or refusal
   end
-  O->>L: Question, passage ids, model version, output
+  O->>L: User, patient, time, question, passage ids, model version, output, block reasons
 ```
+
+The audit record names the user, the patient in context (empty for corpus-only questions) and the time, and keeps the reason for any blocked answer. Without these, PHI access cannot be attributed, and an [incident lookback](../06-ai-ml/08-ai-risk-mitigation.md) cannot find the affected patients.
 
 ## Worked example: the contract between stages
 
@@ -178,7 +182,7 @@ Confirm each service against the provider's HIPAA list. Google has withdrawn Med
 
 ## Cost model
 
-Volumes are **assumptions**: 500 users, 8 questions a day, 22 days, so 88,000 questions a month. Each uses 6,000 input and 500 output tokens to generate, and 5,500 input and 200 output tokens to check support. Prices are Gemini 3.8 Flash [list prices](https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing), global endpoint, standard from 1 January 2027: $1.50 per million input tokens, $7.50 per million output. Used here only as a price point; ADR-2 still applies.
+Volumes are **assumptions**: 500 users, 8 questions a day, 22 days, so 88,000 questions a month. Each uses 6,000 input and 500 output tokens to generate, and 5,500 input and 200 output tokens to check support. Prices are Gemini 3.8 Flash [list prices](https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing), global endpoint, standard from 1 January 2027: $1.50 per million input tokens, $7.50 per million output. The output price covers reasoning tokens as well as the answer, so the 500 and 200 output tokens are totals that assume very little reasoning; measure actual usage, because reasoning can exceed the visible answer. Used here only as a price point; ADR-2 still applies.
 
 | Line | Calculation | USD per month |
 | --- | --- | --- |

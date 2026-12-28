@@ -132,7 +132,7 @@ With approximate indexes the filter is applied as the index is scanned, so a sel
 - **Use BAA-covered services or self-host**, so PHI never reaches an uncovered API (see [HIPAA](../03-compliance/00-hipaa.md)). Check where prompts are processed and how long the provider retains them.
 - **Treat embeddings, prompts, retrieved context and traces as PHI.** The vector store and the observability store sit inside the governed environment with the same access controls and retention as the source notes.
 - **Enforce access at retrieval**, as in the query above. RAG must not become a way around record-level permissions or break-the-glass rules.
-- **A content filter is not a PHI filter.** Snowflake Cortex Guard, for example, filters harmful content such as violence, hate and self-harm; it does not detect or redact identifiers. Redaction is a separate function: in Snowflake, `AI_REDACT`, which the documentation describes as best-effort, tuned for well-formed English and general PII categories (names, addresses, dates of birth, national IDs), with a 4,096-token limit per call. It does not list clinical identifiers such as medical record numbers, so test any redactor on your own note types.
+- **A content filter is not a PHI filter.** Snowflake Cortex Guard, for example, filters harmful content such as violence, hate and self-harm; it does not detect or redact identifiers. Redaction is a separate function: in Snowflake, `AI_REDACT`, which the documentation describes as best-effort, tuned for well-formed English and general PII categories (names, addresses, dates of birth, national IDs). A call is limited to 4,096 tokens for input and output together, and output is capped at 1,024 tokens. Redacted text is about as long as its input, so the output cap sets the chunk size: keep chunks under about 1,000 tokens. The documentation does not list clinical identifiers such as medical record numbers, so test any redactor on your own note types.
 - **Retrieved documents are untrusted input.** A note or web page can contain text that reads as instructions. The threat model is in [threat-modeling clinical AI](./11-ai-security-threat-modeling.md).
 
 ## What the evaluation measures
@@ -145,7 +145,7 @@ The harness itself (case schema, scorer layers, CI gate) is specified in [the Ge
 | **Context precision** | How much of what was retrieved is relevant? | Relevant chunks in top k ÷ k |
 | **Groundedness (faithfulness)** | Is every claim supported by retrieved text? | Supported claims ÷ all claims, by a validated judge model or clinician |
 | **Citation precision** | Do the cited passages support the sentences citing them? | Correctly supported citations ÷ citations given |
-| **Citation recall** | Do claims that need a citation have a correct one? | Claims with a supporting citation ÷ all claims |
+| **Citation recall** | Do claims that need a citation have a correct one? | Claims needing a citation that have a supporting one ÷ claims needing a citation |
 | **Answer correctness** | Is the answer clinically right and complete? | Clinician rubric against a reference answer |
 | **Refusal behaviour** | Does it abstain when the corpus has no answer, and only then? | Abstention rate on unanswerable cases; false-refusal rate on answerable ones |
 | **Cross-patient leakage** | Did any other patient's text appear? | Count over adversarial cases; the only acceptable value is zero |
@@ -153,10 +153,10 @@ The harness itself (case schema, scorer layers, CI gate) is specified in [the Ge
 **A worked case.** Question: "Why was this patient's apixaban dose reduced?" Annotators labelled three relevant chunks: c12 (medication list), c31 (nephrology note linking the reduction to renal function) and c40 (discharge summary). The retriever returned c12, c07, c31, c19, c22.
 
 - Retrieval recall at 5 = 2 / 3 = 0.67 (c40 was missed). Context precision = 2 / 5 = 0.40.
-- The answer makes four claims. Three carry a citation; two of those citations support their sentence. Citation precision = 2 / 3 = 0.67; citation recall = 2 / 4 = 0.50.
+- The answer makes four claims, all factual, so all four need a citation. Three carry one; two of those citations support their sentence. Citation precision = 2 / 3 = 0.67; citation recall = 2 / 4 = 0.50.
 - Three of the four claims are supported by some retrieved chunk: groundedness = 0.75. The fourth, a creatinine value found in no retrieved passage, is a hallucination and, being a lab value, a severe one.
 
-Across a set with 80 answerable and 20 deliberately unanswerable questions, a system that abstains on 17 of the 20 and wrongly refuses 6 of the 80 has an abstention rate of 85% and a false-refusal rate of 7.5%. Report both: tuning a prompt toward "say not found" improves the first and worsens the second. Open-source libraries such as Ragas implement several of these (Context Recall, Context Precision, Faithfulness); a judge model's scores must be checked against clinician labels before you trust them.
+Across a set with 80 answerable and 20 deliberately unanswerable questions, a system that abstains on 17 of the 20 and wrongly refuses 6 of the 80 has an abstention rate of 85% and a false-refusal rate of 7.5%. Report both: tuning a prompt toward "say not found" improves the first and worsens the second. Open-source libraries such as Ragas implement several of these (Context Recall, Context Precision, Faithfulness), but check each definition: Ragas [Context Precision](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/context_precision/) is rank-aware, rewarding relevant chunks placed first, and gives about 0.83 on the case above rather than 0.40. Its `IDBasedContextPrecision` is the simple ratio. A judge model's scores must be checked against clinician labels before you trust them.
 
 ## Failure modes
 
@@ -169,7 +169,7 @@ Across a set with 80 answerable and 20 deliberately unanswerable questions, a sy
 
 ## Human oversight
 
-For anything that informs care, a clinician reviews the answer with its sources visible, and the system logs the question, retrieved passages, model version and output for audit. Whether such a tool is a regulated device depends on its intended use (see [FDA & SaMD](./05-fda-samd.md)).
+For anything that informs care, a clinician reviews the answer with its sources visible, and the system logs who asked, the patient in context, the time, the question, retrieved passages, model version and output for audit. Whether such a tool is a regulated device depends on its intended use (see [FDA & SaMD](./05-fda-samd.md)).
 
 ## Lab
 

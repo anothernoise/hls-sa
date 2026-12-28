@@ -30,6 +30,8 @@ Part 11 does not say *which* records you must keep. The **predicate rules** do: 
 
 Scoping a GxP system starts with one question: which records in this system does a predicate rule require? Only those, and the functions that create or change them, carry the full Part 11 burden. FDA's 2003 *Scope and Application* guidance confirms this narrow reading and recommends basing validation and audit-trail decisions on a justified, documented risk assessment.
 
+The same guidance says FDA **does not intend to enforce** the Part 11 requirements for validation, audit trails, record retention and record copying, while it re-examines the rule. Predicate rule requirements are still enforced and Part 11 remains in effect. A quality unit may cite this. This book still recommends meeting all four: predicate rules and data-integrity expectations require much of the same evidence, EU Annex 11 and ICH E6(R3) expect it for their scopes, and enforcement discretion is a policy that FDA can change. If a team relies on it for a function, record that decision and its risk assessment.
+
 ## 21 CFR Part 11: electronic records and signatures
 
 Part 11 sets the criteria under which FDA treats electronic records and electronic signatures as equivalent to paper records and handwritten signatures (§11.1).
@@ -51,8 +53,10 @@ flowchart TB
 | Access limits and authority checks | §11.10(d), (g) | Unique accounts, role-based permission to sign, alter or operate |
 | Audit trail | §11.10(e) | Secure, computer-generated, time-stamped record of every create, modify and delete. Changes must not obscure earlier values. Kept at least as long as the record |
 | Sequencing checks | §11.10(f) | Workflow enforcement where step order matters |
+| Device checks | §11.10(h) | Where appropriate, check that the source of an input or instruction is valid, for example that a reading comes from the expected, registered instrument |
 | Training and qualification | §11.10(i) | People who develop, maintain or use the system have the education, training and experience for their tasks. Keep the records |
 | Signature accountability policy | §11.10(j) | A written policy that holds individuals accountable for actions under their signatures, and evidence that it is followed |
+| System documentation controls | §11.10(k) | Control who receives and uses operating and maintenance documentation, and keep a change-control audit trail of its revisions |
 | Signature manifestation | §11.50 | Each signed record shows the signer's printed name, date and time, and the meaning of the signature (review, approval, responsibility, authorship) |
 | Signature and record linking | §11.70 | A signature cannot be cut, copied or moved to another record |
 | Signature uniqueness and identity | §11.100(a), (b) | One signature per person, identity verified before it is issued, never reassigned |
@@ -161,6 +165,8 @@ In a cloud delivery model, most of this can be generated: infrastructure as code
 - **ICH E6(R3)** is the current Good Clinical Practice guideline. Its principles and Annex 1 took effect in the EU on 23 July 2025, and FDA published it as final guidance in September 2025. Annex 2, with additional considerations for non-traditional interventional trials (decentralised, pragmatic, or using real-world data), was adopted by ICH in June 2026 and takes legal effect in the EU on 15 January 2027. R3 adds a data governance section covering the data life cycle, computerised systems, and audit trails and other metadata, and it promotes quality by design and risk-based oversight. A trial system (EDC, eCOA, eTMF, IRT) is therefore designed against Part 11 *and* E6(R3). See [clinical trial technology](../02-interoperability/12-clinical-trial-tech.md).
 - **FDA's Part 11 questions and answers for clinical investigations** (*Electronic Systems, Electronic Records, and Electronic Signatures in Clinical Investigations*, final, October 2024) give FDA's current reading for trials. They cover audit trails and record protection, risk-based validation, IT service providers, digital health technologies and electronic signatures, and supersede the 2007 guidance on computerised systems in clinical investigations. Use them alongside the 2003 guidance when you design an EDC, eCOA or cloud-hosted trial system.
 
+- **EMA's *Guideline on computerised systems and electronic data in clinical trials*** (2023) is the main EU expectation document for trial systems such as EDC, eCOA and hosted services. Design EU trial systems against it together with E6(R3).
+
 ## Designing GxP systems on the cloud
 
 - **Tamper-evident audit trail**: append-only logs, immutable storage, server-side timestamps, as in the worked example.
@@ -202,5 +208,6 @@ No lab repository is attached to this chapter. Use this self-contained exercise:
 - [FDA: Data Integrity and Compliance With Drug CGMP — Questions and Answers](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/data-integrity-and-compliance-drug-cgmp-questions-and-answers)
 - [FDA: Quality Management System Regulation](https://www.fda.gov/medical-devices/postmarket-requirements-devices/quality-management-system-regulation-qmsr)
 - [FDA: E6(R3) Good Clinical Practice](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/e6r3-good-clinical-practice-gcp) · [EMA: ICH E6 Good clinical practice](https://www.ema.europa.eu/en/ich-e6-good-clinical-practice-scientific-guideline)
+- [EMA: Guideline on computerised systems and electronic data in clinical trials (PDF)](https://www.ema.europa.eu/en/documents/regulatory-procedural-guideline/guideline-computerised-systems-and-electronic-data-clinical-trials_en.pdf)
 - [EudraLex Volume 4 — EU GMP guidelines, including Annex 11](https://health.ec.europa.eu/medicinal-products/eudralex/eudralex-volume-4_en)
 - [ISPE GAMP 5 Guide, Second Edition](https://ispe.org/publications/guidance-documents/gamp-5-guide-2nd-edition)

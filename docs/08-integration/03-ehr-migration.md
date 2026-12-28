@@ -99,6 +99,10 @@ flowchart TB
   Cutover --> Archive["Legacy archive<br/>and decommission"]
 ```
 
+- **Plan the extraction routes early.** ONC-certified systems offer an electronic health
+  information export (45 CFR 170.315(b)(10)); C-CDA and FHIR Bulk exports cover only part of the
+  record; vendor database or reporting extracts reach more but need mapping and a contract that
+  allows them. Write down what each route omits.
 - **Run several trial conversions**, each against a fresh full extract, and track defects to
   closure between them. Exit criteria are agreed up front, for example the unmapped-code rate
   per domain and the number of open chart-review defects by severity.
@@ -181,11 +185,6 @@ automated comparison. The query assumes dose units, routes and frequencies are a
 to one code set on both sides; where the conversion changes units on purpose, compare the
 converted value against the mapping table. A value that is wrong in the source passes every
 comparison, and only a clinician reading the chart will catch it.
-
-**Plan the extraction routes early.** ONC-certified systems offer an electronic health
-information export (45 CFR 170.315(b)(10)); C-CDA and FHIR Bulk exports cover only part of the
-record; vendor database or reporting extracts reach more but need mapping and a contract that
-allows them. Write down what each route omits.
 
 ## Cutover mechanics and downtime
 

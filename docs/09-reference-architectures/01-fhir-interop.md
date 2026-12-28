@@ -129,16 +129,19 @@ fhir_id("Patient", "GENHOSP", "MRN12345")  # c288e672-a029-5a7c-aa05-523766ba132
 The Bundle above is safe only the first time. A [FHIR `PUT` replaces the whole resource](https://hl7.org/fhir/R4/http.html#update), and an HL7v2 message carries only part of it, so a result message that writes its sparse `Patient` erases what ADT recorded. Make the converter follow four rules:
 
 1. **Resolve merged ids first.** Keep a map from each losing MRN to the surviving one and apply it before deriving ids, so that a late or replayed message cannot rewrite a replaced record.
-2. **Read, merge, write.** Fetch the current resource and change only the elements this message type owns. Where another writer can touch the same resource, write it with [`If-Match`](https://docs.aws.amazon.com/healthlake/latest/devguide/managing-fhir-resources-idempotency.html) on the version you read, directly by `PUT` or [`PATCH`](https://docs.aws.amazon.com/healthlake/latest/devguide/managing-fhir-resources-patch.html), and on a version conflict read again. HealthLake documents `If-Match` for those calls, not for Bundle entries, so test before relying on it there.
+2. **Read, merge, write.** Fetch the current resource and change only the elements this message type owns. In HL7v2 an empty field means no change, while `""` means delete the stored value ([IHE message conventions](https://profiles.ihe.net/ITI/TF/Volume2/ch-C.html)); the converter must keep the two apart, or it retains values the source deleted or erases ones it merely omitted. Where another writer can touch the same resource, write it with [`If-Match`](https://docs.aws.amazon.com/healthlake/latest/devguide/managing-fhir-resources-idempotency.html) on the version you read, directly by `PUT` or [`PATCH`](https://docs.aws.amazon.com/healthlake/latest/devguide/managing-fhir-resources-patch.html), and on a version conflict read again. HealthLake documents `If-Match` for those calls, not for Bundle entries, so test before relying on it there.
 3. **Declare ownership**, and agree it with the EHR team:
 
 | Message | Elements it may write |
 | --- | --- |
 | ADT (A01, A04, A08) | `Patient` demographics; `Encounter` class, status and location |
+| ADT^A02 (transfer) | `Encounter.location`: close the previous entry and add the new one |
+| ADT^A03 (discharge) | `Encounter.status` to `finished`, `period.end` and `hospitalization.dischargeDisposition` |
+| ADT^A11, A12, A13 (cancel admit, transfer, discharge) | Undo the matching event: A11 sets `status` to `entered-in-error` or `cancelled`; A12 restores the previous location; A13 returns `status` to `in-progress` and removes `period.end` and the disposition |
 | ORU^R01 | `Observation` and `DiagnosticReport`; creates a `Patient` only if none exists |
 | ADT^A40 | Losing `Patient.active` to `false` and a `Patient.link` of type `replaced-by`; repoints its encounters and results |
 
-4. **Drop stale events.** Record the last applied event time per resource and message type, and skip older ones (see [event-driven architecture](../08-integration/01-event-driven.md)).
+4. **Drop stale events.** Record the last applied time per resource and message family, and skip older ones. All ADT events share one clock, so a late A01 cannot reopen a discharged encounter; order them on the recorded time (EVN-2), so that a later cancel still applies (see [event-driven architecture](../08-integration/01-event-driven.md)).
 
 **Size limit.** A synchronous HealthLake `transaction` Bundle holds [at most 100 resources](https://docs.aws.amazon.com/healthlake/latest/devguide/managing-fhir-resources-bundle.html); a larger one gets HTTP 422, which a long result message can reach. Split it by order (`OBR`) group, each Bundle holding its `DiagnosticReport` and `Observation` resources (if one group alone is too large, write its observations before the report that lists them); deterministic ids make a partial failure safe to retry. The alternative is an asynchronous transaction (up to 500), but those are not processed in submission order, so hold that patient's queue until the poll reports completion.
 
@@ -181,7 +184,7 @@ Every service in the path must be covered by the cloud BAA and on the provider's
 | One bad message | Later events for that patient wait or overtake | Decide per message type: block the patient's group or skip and alert |
 | Mapping defect found late | Wrong data already read by apps | Fix, replay from archive, tell consumers which period was affected |
 | Authorization server down | New logins and tokens fail | Fail closed; clinicians fall back to the EHR |
-| Silent drop | No error anywhere | Daily reconciliation: ADT^A01 count in the archive against new Encounters |
+| Silent drop | No error anywhere | Daily reconciliation by sending application and message control ID: every archived message must end as applied, skipped as stale or dead-lettered |
 
 **Disaster recovery.** HealthLake is a Regional service. For Region loss, replicate the raw archive and exports to a second Region, keep the infrastructure as code, and rebuild a data store by bulk import plus replay of later messages. Rehearse it: the import duration, not the plan, decides whether RTO 8 hours is true. If it is not, run a second store fed from the replicated queue and pay for it.
 

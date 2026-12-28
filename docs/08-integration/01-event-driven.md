@@ -66,6 +66,11 @@ publishes a list of [HIPAA](../03-compliance/00-hipaa.md)-eligible services (see
   change (EVN-2), so that a back-dated correction recorded later still wins; ordering on when
   the event occurred (EVN-6) would discard it. Timestamps can tie, so test what your source
   really sends.
+- **Merges and cancellations break a simple forward-only version.** A patient merge (A40)
+  moves state from one identifier, and so one ordering key, to another, and the two keys are
+  not ordered relative to each other. Cancel events (A11 admit, A12 transfer, A13 discharge)
+  undo an earlier event, so handle each as a later version that restores the earlier state.
+  Define both before a consumer builds state from ADT.
 - **Dead-letter queues.** A message that fails repeatedly moves aside so it stops blocking
   others (in SQS, after the configured `maxReceiveCount`). Never drop a clinical message
   silently: alert on dead-letter depth, keep the failure reason, and redrive after the fix.
@@ -105,10 +110,14 @@ The interface engine receives an ADT^A01 and publishes a small event. The envelo
 
 Design choices worth copying:
 
-- **`id` comes from the source** (here the sending facility plus the HL7v2 message control id,
-  MSH-10), not a fresh UUID minted on each publish. A resend then carries the same `id`, which
-  is what makes de-duplication possible. CloudEvents defines `source` plus `id` as the
-  identity of an event.
+- **`id` comes from the source** (here the sending facility, MSH-4, the sending application,
+  MSH-3, and the message control id, MSH-10), not a fresh UUID minted on each publish. A resend
+  then carries the same `id`, which is what makes de-duplication possible. CloudEvents defines
+  `source` plus `id` as the identity of an event. MSH-10 is at best unique per sending
+  application, and some senders reset their counters. Where yours does, add something that a
+  resend keeps, such as the message date or a content hash, to the `id`. Also store a content
+  hash with each processed `id` (omitted below) and alert when one `id` arrives with different
+  content, or the consumer silently drops a real clinical event.
 - **The payload is references, which minimises PHI but does not remove it.** A patient
   identifier, an encounter identifier, the fact of an admission and its time are still PHI, so
   the bus stays in HIPAA scope. Consumers that need the encounter fetch it from the FHIR
@@ -116,7 +125,9 @@ Design choices worth copying:
   identifiers and the fact of the event, not a chart. The price is a read per event and a dependency on the source
   being up; high-volume analytics consumers may justify a full payload on a tightly restricted
   topic.
-- **The partition or group key is the patient**, so admit, transfer and discharge stay in order.
+- **The partition or group key stands for the patient**, so admit, transfer and discharge stay
+  in order. Use an opaque surrogate or a keyed hash (HMAC) of the patient identifier, never the
+  MRN: keys are metadata that brokers may log and expose.
 - **`sourceVersion` is a sequence the interface engine assigns per patient** in this example
   (see the ordering note above).
 

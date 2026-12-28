@@ -106,8 +106,9 @@ Since the 2020 CMS Interoperability and Patient Access rule, the Medicare hospit
 of Participation (42 CFR 482.24(d)) require a hospital whose system can produce HL7 2.5.1
 messages to send electronic notifications at emergency-department registration, inpatient
 admission, discharge and transfer. They go to the patient's established primary care
-practitioner or practice and to post-acute providers, directly or through an intermediary such
-as an HIE, and must carry at least the patient's name, the treating practitioner's name and
+practitioner or practice group, to any other practitioner or group the patient identifies as
+primarily responsible for their care, and to post-acute providers, directly or through an
+intermediary such as an HIE. They must carry at least the patient's name, the treating practitioner's name and
 the sending institution. Most hospitals meet this by sending their ADT feed to an HIE that
 routes it. A minimal admission message:
 
@@ -186,6 +187,17 @@ often carry stricter rules. See
 [consent management architecture](../03-compliance/09-consent-management-architecture.md) for
 enforcing this in software. Purpose of use is asserted by the requester and largely trusted, so
 audit of who asked, for whom and why is the main control against misuse.
+
+**The HIE is itself a regulated actor.** Under the
+[information blocking](https://healthit.gov/information-blocking/) rules (45 CFR Part 171),
+health information exchanges and networks are covered alongside providers and certified health
+IT developers, and the HHS Office of Inspector General can fine an exchange or network up to
+$1 million per violation (42 CFR Part 1003). Design any filtering, delay or withholding,
+including the sensitive-data rules above, so that it is required by law or meets a regulatory
+exception, and record which. An HIE that handles PHI for covered entities is also generally
+their [HIPAA](../03-compliance/00-hipaa.md) business associate, so its business associate
+agreements limit what it may do with the data it holds. See
+[USCDI, information blocking & TEFCA](../02-interoperability/16-uscdi-tefca-labs.md).
 
 ## What breaks
 

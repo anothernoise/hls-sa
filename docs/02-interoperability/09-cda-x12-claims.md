@@ -82,8 +82,10 @@ NM1*IL*1*SMITH*JANE****MI*JS00111223333~
 NM1*PR*2*KEY INSURANCE COMPANY*****PI*999996666~
 CLM*26463774*55***11:B:1*Y*A*Y*I~
 HI*ABK:J029~
+LX*1~
 SV1*HC:99213*40*UN*1***1~
 DTP*472*D8*20261103~
+LX*2~
 SV1*HC:87070*15*UN*1***1~
 DTP*472*D8*20261103~
 ```
@@ -96,6 +98,7 @@ DTP*472*D8*20261103~
 | `NM1*PR` | The payer |
 | `CLM*26463774*55***11:B:1` | Claim: the provider's claim number, total charge 55, place of service 11 (office) |
 | `HI*ABK:J029` | Principal diagnosis, ICD-10-CM `J02.9` (the decimal point is not sent) |
+| `LX*1`, `LX*2` | Numbers and opens each service line (Loop 2400). The `SV1` and `DTP` that follow belong to that line |
 | `SV1*HC:99213*40*UN*1***1` | Service line: CPT `99213`, charge 40, one unit, pointing at diagnosis 1 |
 | `DTP*472*D8*20261103` | Date of service |
 
@@ -105,7 +108,7 @@ In FHIR terms a claim becomes a `Claim`, and the adjudicated result of an 837 pl
 
 ### Pharmacy is different: NCPDP
 
-Retail pharmacy claims do not use X12. The HIPAA standard is the **NCPDP Telecommunication Standard, version D.0**, a real-time claim adjudicated while the patient waits; e-prescribing uses NCPDP SCRIPT. The replacement is already final: under the December 2024 HIPAA rule, covered entities may use **Telecommunication version F6** (with Batch Standard version 15) from **14 August 2027** by trading-partner agreement and must use it from **14 April 2028** (these are the dates after a [2025 rule](https://www.govinfo.gov/content/pkg/FR-2025-08-21/html/2025-15958.htm), 90 FR 40746, moved the original ones). A payer or PBM platform designed now should carry both versions through that window. The [`hls-pbm-claims-aws`](https://github.com/anothernoise/hls-pbm-claims-aws) repository for this domain is a scaffold (build-out planned).
+Retail pharmacy claims do not use X12. The HIPAA standard is the **NCPDP Telecommunication Standard, version D.0**, a real-time claim adjudicated while the patient waits; e-prescribing uses NCPDP SCRIPT, and for Medicare Part D [version 2023011 is required exclusively from **1 January 2028**](https://www.cms.gov/medicare/e-health/eprescribing/eprescribing-standards-and-requirements). The replacement for Telecommunication D.0 is also final: under the December 2024 HIPAA rule, covered entities may use **Telecommunication version F6** (with Batch Standard version 15) from **14 August 2027** by trading-partner agreement and must use it from **14 April 2028** (these are the dates after a [2025 rule](https://www.govinfo.gov/content/pkg/FR-2025-08-21/html/2025-15958.htm), 90 FR 40746, moved the original ones). A payer or PBM platform designed now should carry both versions through that window. The [`hls-pbm-claims-aws`](https://github.com/anothernoise/hls-pbm-claims-aws) repository for this domain is a scaffold (build-out planned).
 
 ## CMS-0057-F: interoperability and prior authorization
 
@@ -149,7 +152,7 @@ sequenceDiagram
 - **Narrative-only C-CDA.** Sections arrive with text and no coded entries, or with entries that contradict the text. Keep the original document, extract what is coded, and flag the rest for NLP or review.
 - **Duplicate facts across documents.** Every CCD repeats the whole problem and medication list. Ingesting ten documents without reconciliation yields ten copies of each problem.
 - **Companion guides.** Each payer publishes its own constraints on top of the X12 implementation guide. A claim that is valid X12 can still be rejected by a specific payer.
-- **Acknowledgement blindness.** A submitted batch is not an accepted claim. Track the interchange and implementation acknowledgements and the payer's claim acknowledgement before treating a claim as received.
+- **Acknowledgement blindness.** A submitted batch is not an accepted claim. Track the interchange acknowledgement (TA1), the implementation acknowledgement (999) and the payer's claim acknowledgement (277CA) before treating a claim as received.
 - **Claims lag and adjustment.** Claims are reversed, corrected and re-adjudicated for months. An analytic model that treats the first version as final overstates or understates cost.
 - **Translating prior authorization in the middle.** A FHIR-to-278 bridge loses the richer documentation FHIR carried, and status updates for pended requests are where implementations most often break.
 

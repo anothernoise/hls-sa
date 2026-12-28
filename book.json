@@ -12,6 +12,9 @@
     "website": "styles/website.css"
   },
   "pluginsConfig": {
+    "lunr": {
+      "maxIndexSize": 5000000
+    },
     "theme-default": {
       "showLevel": true
     },

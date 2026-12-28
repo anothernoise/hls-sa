@@ -103,7 +103,7 @@ LIMIT 8;
 ## Architecture choices
 
 - **Index.** pgvector, OpenSearch, Azure AI Search, Snowflake Cortex Search, BigQuery vector search, or a managed pipeline such as Amazon Bedrock Knowledge Bases or Google's RAG Engine. Choose on filtering and hybrid support, where the data already lives and whether the service is under your BAA, before raw vector speed.
-- **Generation.** A foundation model under a BAA (Amazon Bedrock, Azure OpenAI in Microsoft Foundry, Gemini on Google's Gemini Enterprise Agent Platform, formerly Vertex AI) or a self-hosted model on [NVIDIA NIM](../04-cloud-platforms/07-nvidia.md).
+- **Generation.** A foundation model under a BAA (Amazon Bedrock, Azure OpenAI in Microsoft Foundry, Gemini on Google's Gemini Enterprise Agent Platform, formerly Vertex AI) or a self-hosted model on [NVIDIA NIM](../04-cloud-platforms/07-nvidia.md). A BAA is not the only condition: check each provider's service terms, because some restrict clinical use (see [GCP for HLS](../04-cloud-platforms/02-gcp.md)).
 - **Domain models.** Google's MedLM is no longer available (access ended 29 September 2025). Google's open MedGemma models can be self-hosted; Google states they are not clinical-grade and must be adapted and validated. Biomedical embedding models can help retrieval over clinical text, but measure it on your own questions: hybrid search plus reranking often closes the gap.
 - **Graph-grounded retrieval** for multi-hop, relationship-heavy questions is covered in [knowledge graphs & ontologies](../05-data-platforms/09-knowledge-graphs-ontologies.md).
 

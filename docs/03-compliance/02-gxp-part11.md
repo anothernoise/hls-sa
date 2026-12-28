@@ -1,6 +1,6 @@
 # GxP & 21 CFR Part 11
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -51,9 +51,12 @@ flowchart TB
 | Access limits and authority checks | §11.10(d), (g) | Unique accounts, role-based permission to sign, alter or operate |
 | Audit trail | §11.10(e) | Secure, computer-generated, time-stamped record of every create, modify and delete. Changes must not obscure earlier values. Kept at least as long as the record |
 | Sequencing checks | §11.10(f) | Workflow enforcement where step order matters |
+| Training and qualification | §11.10(i) | People who develop, maintain or use the system have the education, training and experience for their tasks. Keep the records |
+| Signature accountability policy | §11.10(j) | A written policy that holds individuals accountable for actions under their signatures, and evidence that it is followed |
 | Signature manifestation | §11.50 | Each signed record shows the signer's printed name, date and time, and the meaning of the signature (review, approval, responsibility, authorship) |
 | Signature and record linking | §11.70 | A signature cannot be cut, copied or moved to another record |
-| Signature uniqueness and identity | §11.100 | One signature per person, identity verified before it is issued, never reassigned |
+| Signature uniqueness and identity | §11.100(a), (b) | One signature per person, identity verified before it is issued, never reassigned |
+| Certification to FDA | §11.100(c) | Before or at the time of use, the organisation certifies to FDA that its electronic signatures are the legally binding equivalent of handwritten ones. A filing, not a software feature |
 | Signature components | §11.200 | Non-biometric signatures use at least two components, such as user ID and password. The first signing in a session uses both; later ones in the same continuous session need at least one |
 | Credential controls | §11.300 | Unique ID and password pairs, periodic revision, lockout and alerting on misuse |
 
@@ -65,13 +68,14 @@ Regulators summarise data-integrity expectations as **ALCOA+**: data must be **A
 
 ## Worked example: one audit-trail event
 
-A weighing step in an electronic batch record is corrected by an operator and then reviewed. The stored event:
+A weighing step in an electronic batch record is corrected by an operator and then reviewed. The correction is stored as one event:
 
 ```json
 {
   "event_id": "8f2c1e9a-41d7-4c0b-9a55-0d6f3b7e2c11",
   "record_type": "batch_record_step",
   "record_id": "BR-2026-0412/step-17",
+  "record_version": 2,
   "action": "modify",
   "field": "actual_weight_kg",
   "old_value": "12.40",
@@ -81,16 +85,33 @@ A weighing step in an electronic batch record is corrected by an operator and th
   "user_full_name": "Jane Doe",
   "timestamp_utc": "2026-12-21T14:03:27Z",
   "timestamp_source": "application-server",
-  "signature": {
-    "meaning": "review",
-    "signer_full_name": "Ravi Patel",
-    "signed_at_utc": "2026-12-21T14:20:02Z",
-    "components_verified": ["user_id", "password"]
-  },
+  "content_hash": "sha256:9d31…",
   "prev_event_hash": "sha256:4be1…",
   "event_hash": "sha256:a07c…"
 }
 ```
+
+The review happens 17 minutes later. It is a new event, not an edit to the first one, and it names the exact version and content that were signed:
+
+```json
+{
+  "event_id": "c5a07b12-9e3f-4a68-8d21-5b7e0f94a6c3",
+  "record_type": "batch_record_step",
+  "record_id": "BR-2026-0412/step-17",
+  "record_version": 2,
+  "action": "sign",
+  "meaning": "review",
+  "user_id": "rpatel",
+  "signer_full_name": "Ravi Patel",
+  "signed_at_utc": "2026-12-21T14:20:02Z",
+  "components_verified": ["user_id", "password"],
+  "content_hash": "sha256:9d31…",
+  "prev_event_hash": "sha256:a07c…",
+  "event_hash": "sha256:e58b…"
+}
+```
+
+The application treats the signature as valid only while the record's current version and content hash match the signed ones. After any later change it shows the signature as superseded and asks for a new review. The old signature event stays in the trail.
 
 | Field | What it satisfies |
 | --- | --- |
@@ -98,8 +119,8 @@ A weighing step in an electronic batch record is corrected by an operator and th
 | `user_id`, `user_full_name` | Attributable; unique identity under §11.10(d) |
 | `timestamp_utc` from the server | §11.10(e) "computer-generated, time-stamped"; Contemporaneous |
 | `reason` | Not required by Part 11's text. ICH E6(R3) expects an audit trail to show who, when and, where applicable, why, and EU GMP Annex 11 (clause 9) expects the reason for a change or deletion of GMP-relevant data to be documented, so capture it everywhere |
-| `signature.meaning`, name, time | §11.50 manifestation |
-| Signature stored inside the event that references the record | §11.70 linking |
+| `meaning`, `signer_full_name`, `signed_at_utc` | §11.50 manifestation; show all three wherever the signed record is displayed or printed |
+| `record_version` and `content_hash` in the signature event | §11.70 linking: the signature belongs to this content and cannot be moved to another record or a later version |
 | `prev_event_hash`, `event_hash` | Tamper evidence. Not named in the rule, but it is how you show the trail was not edited |
 
 Store these events append-only (no update or delete permission for any application role), on storage with write-once retention such as object lock, and include the audit trail in every record export.
@@ -137,7 +158,8 @@ In a cloud delivery model, most of this can be generated: infrastructure as code
 ## Europe and clinical trials
 
 - **EU GMP Annex 11** is the EU counterpart for computerised systems in manufacturing. The version in force is the 2011 revision. A substantially longer draft revision, together with a revised Chapter 4 on documentation and a new Annex 22 on artificial intelligence, went to consultation in July 2025. As of December 2026 the EudraLex page still lists the 2011 text, so design to the 2011 version and track the draft.
-- **ICH E6(R3)** is the current Good Clinical Practice guideline. Its principles and Annex 1 took effect in the EU on 23 July 2025, and FDA published it as final guidance in September 2025. Annex 2, with additional considerations for interventional trials, was adopted by ICH in June 2026 and takes legal effect in the EU on 15 January 2027. R3 adds a data governance section covering the data life cycle, computerised systems, and audit trails and other metadata, and it promotes quality by design and risk-based oversight. A trial system (EDC, eCOA, eTMF, IRT) is therefore designed against Part 11 *and* E6(R3). See [clinical trial technology](../02-interoperability/12-clinical-trial-tech.md).
+- **ICH E6(R3)** is the current Good Clinical Practice guideline. Its principles and Annex 1 took effect in the EU on 23 July 2025, and FDA published it as final guidance in September 2025. Annex 2, with additional considerations for non-traditional interventional trials (decentralised, pragmatic, or using real-world data), was adopted by ICH in June 2026 and takes legal effect in the EU on 15 January 2027. R3 adds a data governance section covering the data life cycle, computerised systems, and audit trails and other metadata, and it promotes quality by design and risk-based oversight. A trial system (EDC, eCOA, eTMF, IRT) is therefore designed against Part 11 *and* E6(R3). See [clinical trial technology](../02-interoperability/12-clinical-trial-tech.md).
+- **FDA's Part 11 questions and answers for clinical investigations** (*Electronic Systems, Electronic Records, and Electronic Signatures in Clinical Investigations*, final, October 2024) give FDA's current reading for trials. They cover audit trails and record protection, risk-based validation, IT service providers, digital health technologies and electronic signatures, and supersede the 2007 guidance on computerised systems in clinical investigations. Use them alongside the 2003 guidance when you design an EDC, eCOA or cloud-hosted trial system.
 
 ## Designing GxP systems on the cloud
 
@@ -175,6 +197,7 @@ No lab repository is attached to this chapter. Use this self-contained exercise:
 
 - [21 CFR Part 11 (eCFR)](https://www.ecfr.gov/current/title-21/chapter-I/subchapter-A/part-11) · [21 CFR Part 211 (eCFR)](https://www.ecfr.gov/current/title-21/chapter-I/subchapter-C/part-211)
 - [FDA: Part 11, Electronic Records; Electronic Signatures — Scope and Application (2003)](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/part-11-electronic-records-electronic-signatures-scope-and-application)
+- [FDA: Electronic Systems, Electronic Records, and Electronic Signatures in Clinical Investigations — Q&A (October 2024)](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/electronic-systems-electronic-records-and-electronic-signatures-clinical-investigations-questions)
 - [FDA: Computer Software Assurance for Production and Quality Management System Software (February 2026)](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/computer-software-assurance-production-and-quality-management-system-software)
 - [FDA: Data Integrity and Compliance With Drug CGMP — Questions and Answers](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/data-integrity-and-compliance-drug-cgmp-questions-and-answers)
 - [FDA: Quality Management System Regulation](https://www.fda.gov/medical-devices/postmarket-requirements-devices/quality-management-system-regulation-qmsr)

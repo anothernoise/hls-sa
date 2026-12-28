@@ -1,6 +1,6 @@
 # Consent management architecture
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -18,6 +18,7 @@ After this chapter you will be able to:
 ```mermaid
 flowchart TB
   Capture["Capture<br/>(portal, intake, paper scanned in)"] --> Model["Consent record<br/>(FHIR Consent resource)"]
+  Model --> E0["At capture:<br/>tag new data with security labels"]
   Model --> E1["Enforce: HIE and TEFCA<br/>query-time filtering"]
   Model --> E2["Enforce: FHIR API<br/>with SMART scopes"]
   Model --> E3["Enforce: data platform<br/>row and column policy"]
@@ -36,7 +37,7 @@ FHIR models consent as a computable resource. Most production systems run **FHIR
 | Kind of consent | `scope` (required): privacy, research, treatment, advance directive | `scope` removed; use `category` |
 | Who it is about | `patient` | `subject` |
 | When | `dateTime` | `date`, plus `period` |
-| Base decision | `provision.type`: permit or deny | top-level `decision`: permit or deny |
+| Base decision | `policy` or `policyRule` (for example opt-in or opt-out); the root `provision` has no `type` | top-level `decision`: permit or deny |
 | Rules | One root `provision` with nested exceptions | A list of `provision` entries |
 | Legal basis | `policy` or `policyRule` (one is required) | `regulatoryBasis`, `policyBasis` |
 
@@ -62,8 +63,10 @@ A patient of a substance-use clinic signs a single consent for treatment, paymen
   "organization": [ { "reference": "Organization/recovery-clinic" } ],
   "sourceReference": { "reference": "DocumentReference/signed-consent-form" },
   "policy": [ { "uri": "https://www.ecfr.gov/current/title-42/section-2.31" } ],
+  "policyRule": {
+    "coding": [ { "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode", "code": "OPTIN" } ]
+  },
   "provision": {
-    "type": "permit",
     "period": { "start": "2026-11-03" },
     "purpose": [
       { "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason", "code": "TREAT" },
@@ -87,13 +90,15 @@ A patient of a substance-use clinic signs a single consent for treatment, paymen
 }
 ```
 
+**Where the default comes from.** An R4 consent states a base policy (`policy` or `policyRule`), and `provision` sets out how the patient's choice applies to it. Following HL7's examples, `OPTIN` here means the root provision describes what the patient has authorised, and anything it does not cover is denied. Under `OPTOUT` the root provision describes what the patient withholds. The R4 root provision has no `type`; each nested provision has one and is an exception to the level above. Two things are outside the resource, so your decision service must define them: what happens when there is **no** Consent at all (an opt-out HIE typically permits, a Part 2 disclosure needs consent or a regulatory exception), and which rule wins when several match.
+
 How an enforcement point evaluates a request against it:
 
 | Request | Matching rule | Decision |
 | --- | --- | --- |
 | Hospital clinician, purpose `TREAT`, data labelled `42CFRPart2` | Root provision | Permit |
 | Health plan, purpose `HPAYMT` | Root provision | Permit |
-| Research team, purpose `HRESCH` | No provision covers the purpose | Deny; needs a separate research consent |
+| Research team, purpose `HRESCH` | No provision covers the purpose, so the opt-in default applies | Deny; needs a separate research consent or a Part 2 research exception (§2.52) |
 | Occupational-health provider, any purpose | Nested deny by actor | Deny |
 | Any request after `status` becomes `inactive` | Consent no longer active | Deny |
 
@@ -114,12 +119,19 @@ Real systems usually combine two, for example purpose plus category as in the ex
 
 ## Enforcement points: where consent has to run
 
-1. **At capture.** Tag the record with its consent context and security labels when it is created, so downstream systems inherit them.
+1. **At capture.** Tag the record with its consent context and security labels when it is created, so downstream systems inherit them. This step labels rather than filters, and the other three depend on it.
 2. **At HIE or TEFCA query time.** The [record locator](../08-integration/06-hie-architecture.md) or responding gateway checks consent **before** returning results. Logging the access afterwards is not enforcement.
 3. **At the FHIR API.** [SMART on FHIR](../02-interoperability/05-smart-on-fhir.md) scopes limit which *kinds* of data an app may request. A consent-aware server also filters *whose* resources and *which labelled* resources are returned for this requester and purpose. These are two separate checks.
 4. **In the data platform.** [Governance](../05-data-platforms/03-governance-contracts.md) row and column policies take consent status as an input alongside role. Consent has to be joined in as data, typically a table of patient, purpose, status and effective dates that policies reference.
 
 Keep one decision service (a policy decision point) and call it from all four places. Four separate implementations of the same rules will drift.
+
+## Standard interfaces for the decision service
+
+Do not invent the protocol between enforcement points and the decision service without checking what exists:
+
+- **IHE Privacy Consent on FHIR (PCF)** (version 1.1.0, trial implementation, FHIR R4). It defines a Consent Recorder, a Consent Registry, a Consent Authorization Server and a Consent Enforcement Point, a transaction for managing Consent resources (ITI-108), and enforcement built on IHE's OAuth profile (IUA). Its policy options step up from basic permit or deny by actor and purpose to data scoping and sensitivity labels.
+- **The `patient-consent-consult` CDS Hooks service**, from the LEAP consent decision service project. An application asks whether an exchange is allowed and gets permit, deny or no applicable consent. It is not one of the hooks in the core CDS Hooks specification, so confirm that your partners support it.
 
 ## Revocation: what it does and does not undo
 
@@ -182,6 +194,7 @@ No lab repository is attached to this chapter. Use this self-contained exercise:
 ## Further reading
 
 - [HL7 FHIR R4 — Consent resource](https://hl7.org/fhir/R4/consent.html) and the [R5 version](https://hl7.org/fhir/R5/consent.html)
+- [IHE Privacy Consent on FHIR (PCF)](https://profiles.ihe.net/ITI/PCF/)
 - [HL7 FHIR Data Segmentation for Privacy implementation guide](https://hl7.org/fhir/uv/security-label-ds4p/) · [DS4P product brief](https://www.hl7.org/implement/standards/product_brief.cfm?product_id=354)
 - [42 CFR 2.31 — consent requirements](https://www.ecfr.gov/current/title-42/section-2.31)
 - [GDPR Article 7 — conditions for consent](https://gdpr-info.eu/art-7-gdpr/)

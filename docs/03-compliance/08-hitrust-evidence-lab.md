@@ -1,6 +1,6 @@
 # HITRUST evidence pack lab
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -62,34 +62,89 @@ The fix for missing history is automation. A scheduled job that exports configur
 
 ```bash
 #!/usr/bin/env bash
-# Monthly evidence snapshot. Run from CI with a read-only role.
+# Monthly evidence snapshot. Run from CI with a read-only role that can also
+# read IAM Identity Center (management or delegated-admin account).
 set -euo pipefail
 STAMP=$(date -u +%Y-%m-%d)
 OUT="evidence/${STAMP}"
 mkdir -p "${OUT}"
+FAILED=0
+test -s phi-buckets.txt   # no bucket list, no population: stop here
 
-# Access control: every IAM user, MFA status, key age
-aws iam generate-credential-report >/dev/null
+# A failed call can itself be the finding: keep the error and carry on.
+capture() {
+  local file="$1"; shift
+  "$@" > "${OUT}/${file}" 2>&1 || { echo "FAILED: ${file}" >&2; FAILED=1; }
+}
+
+# Access control: IAM users (MFA status, key age)
+credential_report() {
+  aws iam get-credential-report --query Content --output text | base64 -d
+}
+capture iam-generate.json aws iam generate-credential-report
 sleep 10
-aws iam get-credential-report --query Content --output text | base64 -d > "${OUT}/iam-credential-report.csv"
+capture iam-credential-report.csv credential_report
+
+# Access control: SSO users, groups and who holds which permission set
+SSO=$(aws sso-admin list-instances \
+  --query 'Instances[0].[InstanceArn,IdentityStoreId]' --output text) || FAILED=1
+read -r INSTANCE STORE <<< "${SSO}" || true
+capture sso-users.json  aws identitystore list-users  --identity-store-id "${STORE}"
+capture sso-groups.json aws identitystore list-groups --identity-store-id "${STORE}"
+GROUP_IDS=$(aws identitystore list-groups --identity-store-id "${STORE}" \
+  --query 'Groups[].GroupId' --output text) || FAILED=1
+for G in ${GROUP_IDS}; do
+  capture "sso-members-${G}.json" aws identitystore list-group-memberships \
+    --identity-store-id "${STORE}" --group-id "${G}"
+done
+SETS=$(aws sso-admin list-permission-sets --instance-arn "${INSTANCE}" \
+  --query 'PermissionSets[]' --output text) || FAILED=1
+for PS in ${SETS}; do
+  capture "sso-set-${PS##*/}.json" aws sso-admin describe-permission-set \
+    --instance-arn "${INSTANCE}" --permission-set-arn "${PS}"
+  ACCOUNTS=$(aws sso-admin list-accounts-for-provisioned-permission-set \
+    --instance-arn "${INSTANCE}" --permission-set-arn "${PS}" \
+    --query 'AccountIds[]' --output text) || FAILED=1
+  for A in ${ACCOUNTS}; do
+    capture "sso-assigned-${A}-${PS##*/}.json" aws sso-admin list-account-assignments \
+      --instance-arn "${INSTANCE}" --account-id "${A}" --permission-set-arn "${PS}"
+  done
+done
 
 # Encryption and public access, per PHI bucket
 for B in $(cat phi-buckets.txt); do
-  aws s3api get-bucket-encryption   --bucket "${B}" > "${OUT}/s3-${B}-encryption.json"
-  aws s3api get-public-access-block --bucket "${B}" > "${OUT}/s3-${B}-public-access.json"
+  capture "s3-${B}-encryption.json"    aws s3api get-bucket-encryption   --bucket "${B}"
+  capture "s3-${B}-public-access.json" aws s3api get-public-access-block --bucket "${B}"
 done
 
-# Audit logging: trail configuration (multi-region, log validation, destination)
-aws cloudtrail describe-trails > "${OUT}/cloudtrail-trails.json"
+# Audit logging: configuration, whether it is logging, and what it records
+capture cloudtrail-trails.json aws cloudtrail describe-trails
+TRAILS=$(aws cloudtrail describe-trails \
+  --query 'trailList[].[TrailARN,HomeRegion]' --output text) || FAILED=1
+while read -r ARN REGION; do
+  [ -n "${ARN}" ] || continue
+  N="${REGION}-${ARN##*/}"
+  capture "cloudtrail-${N}-status.json" aws cloudtrail get-trail-status \
+    --name "${ARN}" --region "${REGION}"
+  capture "cloudtrail-${N}-selectors.json" aws cloudtrail get-event-selectors \
+    --trail-name "${ARN}" --region "${REGION}"
+done <<< "${TRAILS}"
 
-# Make the snapshot tamper-evident, then store it under object lock
+# Make the snapshot tamper-evident, store it under object lock, then report
 ( cd "${OUT}" && sha256sum * > SHA256SUMS )
 aws s3 cp "${OUT}" "s3://org-evidence-locked/${STAMP}/" --recursive
+exit "${FAILED}"
 ```
+
+Three details decide whether the output counts as evidence:
+
+- **A failed call must not stop the snapshot.** `get-public-access-block` returns an error (`NoSuchPublicAccessBlockConfiguration`) on a bucket with no configuration, which is exactly the finding to keep. The script saves the error, uploads everything, then fails the job so someone looks.
+- **A trail that exists is not a trail that records.** `describe-trails` shows configuration. `get-trail-status` shows whether it is logging, and `get-event-selectors` shows whether object reads (data events) are captured.
+- **The IAM credential report lists IAM users only.** Where people sign in through SSO, the population to sample from is in the identity provider and IAM Identity Center. Export group membership from an external identity provider as well.
 
 Each file name maps to a worksheet row. The same idea applies on any platform: export the state, timestamp it, hash it, store it where it cannot be altered. Access-review sign-offs, vulnerability-scan summaries and restore-test results follow the same pattern from their own tools.
 
-Plan the calendar as well as the tooling. An r2 certification has an **interim assessment** after one year, so evidence collection never stops after the first certificate. Ask your assessor early which lead times HITRUST's Assessment Handbook currently requires for new policies and newly implemented controls before they can be tested. A control switched on the week before fieldwork may not count.
+Plan the calendar as well as the tooling. An r2 certification has an **interim assessment** after one year, so evidence collection never stops after the first certificate. HITRUST's Assessment Handbook (v1.2) requires policies and procedures to be in place for at least 60 days, and new or remediated controls to operate for at least 90 days, before they can count. A control switched on the week before fieldwork does not. See [timeline and cost](./01-hitrust.md#timeline-and-cost).
 
 ## Step 4 — inheritance and the shared-responsibility cut line
 
@@ -185,6 +240,6 @@ Success criterion: a reviewer who has never seen the system can open the index, 
 
 - [HITRUST](./01-hitrust.md)
 - [HITRUST r2 assessment](https://hitrustalliance.net/assessments-and-certifications/r2) · [HITRUST Shared Responsibility and Inheritance Program](https://hitrustalliance.net/shared-responsibility-and-inheritance-program)
-- [HITRUST Assessment Handbook (PDF)](https://hitrustalliance.net/hubfs/HITRUST-Assessment-Handbook.pdf) · [Control Maturity Scoring Rubrics (PDF)](https://hitrustalliance.net/hubfs/HITRUST-CSF-Control-Maturity-Scoring-Rubrics.pdf)
+- [HITRUST Assessment Handbook v1.2 (PDF)](https://hitrustalliance.net/hubfs/Website/PDF%20Downloads/Final%20-%20HITRUST%20Assessment%20Handbook%20v1.2.pdf) · [Control Maturity Scoring Rubrics (PDF)](https://hitrustalliance.net/hubfs/HITRUST-CSF-Control-Maturity-Scoring-Rubrics.pdf)
 - [AWS and HITRUST (services in scope, inheritance)](https://aws.amazon.com/compliance/hitrust/) · [AWS Artifact](https://aws.amazon.com/artifact/)
 - [Observability for clinical platforms](../10-sa-craft/07-observability-for-clinical-platforms.md) — treating the audit trail as a live signal, not only filed evidence

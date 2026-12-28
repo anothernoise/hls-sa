@@ -1,6 +1,6 @@
 # GDPR & data residency
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -76,11 +76,13 @@ The italics matter. Conditions (h), (i) and (j) are not free-standing permission
 | Controller | The supervisory authority | Without undue delay and, where feasible, within 72 hours of becoming aware, unless the breach is unlikely to result in a risk to individuals. A later notice must give reasons for the delay |
 | Controller | The affected individuals | Without undue delay, when the breach is likely to result in a high risk to them |
 
-Two design points. The controller must document every breach, notifiable or not. And notice to individuals is not required where the affected data was unintelligible to anyone not authorised to read it, for example through encryption (Article 34(3)(a)). The 72-hour clock is far shorter than HIPAA's 60 days, so a system serving both follows the GDPR timeline.
+Two design points. The controller must document every breach, notifiable or not. And notice to individuals is not required where the affected data was unintelligible to anyone not authorised to read it, for example through encryption (Article 34(3)(a)). The 72-hour clock is far shorter than HIPAA's 60 days, so a system serving both follows the GDPR timeline. Health providers in scope of NIS2 also owe a 24-hour early warning for significant cyber incidents ([regional compliance](./05-regional-compliance.md)).
+
+**Pending changes.** The Commission's Digital Omnibus proposal (November 2025) would amend the definition of personal data and Article 33, including a 96-hour deadline and a high-risk threshold for notifying the authority. It is still a proposal. The Council's negotiating mandate of 21 October 2026 keeps the current definition, and Parliament has not adopted its position. Design to the current text.
 
 ## Data residency and cross-border transfers
 
-GDPR does not require data to stay in the EU. It restricts **transfers** to countries outside the EU/EEA unless a transfer mechanism applies. Remote access from outside the EU counts as a transfer.
+GDPR does not require data to stay in the EU. It restricts **transfers** to countries outside the EU/EEA unless a transfer mechanism applies. Storage in the EU does not settle the question: making data available to another organisation outside the EU, including by remote access, is a transfer. A controller's own employee logging in while travelling is not ([EDPB Guidelines 05/2021](https://www.edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-052021-interplay-between-application-article-3_en)).
 
 ```mermaid
 flowchart TB
@@ -91,7 +93,7 @@ flowchart TB
   EU -->|"None of these"| Block["Not allowed"]
 ```
 
-- **Adequacy decisions.** The Commission has found certain countries adequate, including the UK (decisions renewed in December 2025, running to 27 December 2031), Switzerland and Japan, and US organisations certified under the **EU-US Data Privacy Framework**. The EU General Court upheld the framework on 3 September 2025; an appeal to the Court of Justice (Case C-703/25 P) is pending as of December 2026. Two earlier US frameworks were struck down, so keep a fallback.
+- **Adequacy decisions.** The Commission has found certain countries adequate, including the UK (decisions renewed in December 2025, running to 27 December 2031), Switzerland and Japan, and US organisations certified under the **EU-US Data Privacy Framework**. The EU General Court upheld the framework on 3 September 2025; an appeal to the Court of Justice (Case C-703/25 P) is pending as of December 2026. The risk rose on 29 June 2026, when the US Supreme Court held in *Trump v. Slaughter* that the President may remove FTC commissioners at will: the adequacy decision relies on independent FTC enforcement, and the EDPB has asked the Commission to assess the effect. The decision stays in force unless the Commission or the Court changes it. Two earlier US frameworks were struck down, so have SCCs ready as a fallback.
 - **Standard Contractual Clauses (SCCs)**, with a transfer impact assessment of the destination country's laws.
 - **Binding Corporate Rules (BCRs)** for transfers inside a corporate group.
 - **Article 49 derogations**, such as explicit consent to a specific transfer. These are exceptions for occasional transfers, not a basis for routine operations.
@@ -104,23 +106,25 @@ A US analytics vendor signs a German hospital group. The hospital is the control
 
 | Flow | Data | Where it runs | Transfer? | Mechanism or fix |
 | --- | --- | --- | --- | --- |
-| Primary database and object store | Pseudonymised encounters | Cloud region in Frankfurt | No | Region pinned in IaC and enforced by policy |
-| Application logs | User IDs, sometimes patient IDs in URLs | US-hosted logging service | **Yes** | Move to an EU instance; strip identifiers from paths |
-| Backups | Full copy | Second EU region | No | Cross-region replication limited to EU regions |
-| Support access | Engineers in the US viewing production | Remote access from the US | **Yes** | EU-based support rota, or SCCs plus just-in-time, logged access to masked data |
+| Hospital makes its data available to the US vendor | Everything the vendor processes | Wherever it is hosted | **Yes** | Vendor's DPF certification, or SCCs (controller to processor) with a transfer impact assessment. Or contract through an EU entity and give the US parent no access |
+| Primary database and object store | Pseudonymised encounters | Cloud region in Frankfurt | Covered by row 1 | Region pinned in IaC and enforced by policy. Pinning does not remove row 1 |
+| Application logs | User IDs, sometimes patient IDs in URLs | US-hosted logging service | **Yes** (onward, to a sub-processor) | Move to an EU instance; strip identifiers from paths |
+| Backups | Full copy | Second EU region | Covered by row 1 | Cross-region replication limited to EU regions |
+| Support access | Engineers in the US viewing production | Remote access from the US | **Yes** | Mechanism from row 1 plus just-in-time, logged access to masked data. An EU-based support rota reduces exposure but does not replace the mechanism while a US company is the processor |
 | Cloud provider control plane | Resource metadata, not patient data | Global | Check | Review the provider's data-processing terms; keep identifiers out of resource names and tags |
 | Product analytics for the vendor's roadmap | Usage events | Vendor's own US warehouse | **Yes**, and a role change | The vendor is a controller here; needs its own basis, or remove personal data from events |
 
-Three of six flows are transfers, and none of them is the database. That is the usual pattern. The inventory becomes an annex to the processing contract and an input to the hospital's DPIA.
+The first row is the one teams miss. A US processor receives the data in the legal sense even if every byte stays in Frankfurt ([EDPB Guidelines 05/2021](https://www.edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-052021-interplay-between-application-article-3_en), Example 5). Region pinning still matters, because it limits what is exposed outside the EU. The inventory becomes an annex to the processing contract and an input to the hospital's DPIA.
 
 ## Architectural implications
 
 - **Pin data to a region and enforce it.** Use organisation-level policies that deny resource creation outside approved regions. A convention in a wiki is not enough.
 - **Watch the hidden hops**: logging, monitoring, support access, backups, CI artefacts, and managed-service control planes.
 - **Check member-state law** for the specific country and data type.
+- **Know the limits of erasure and portability.** Erasure does not apply where processing is needed to comply with a legal obligation (such as keeping medical records), for public health, for research or archiving that erasure would seriously impair, or for legal claims (Article 17(3)). Portability covers only data the person provided, processed by automated means on the basis of consent or a contract (Article 20(1)). Do not build a delete button that destroys records you must keep.
 - **Make individual rights implementable.** Erasure and portability are hard when personal data is spread across immutable backups and an analytics warehouse. Keep a subject index, define how erasure propagates, and decide how backups age out.
 - **Know when rights are limited.** For research, Union or member-state law may restrict some rights where exercising them would seriously impair the research (Article 89(2)). That is a national-law question again.
-- **Trade-off:** strict in-region operation with EU-only support costs more and removes follow-the-sun operations. Relying on SCCs keeps global operations but adds assessment work and legal risk if the destination's laws change.
+- **Trade-off:** strict in-region operation, through an EU contracting entity with EU-only support, costs more and removes follow-the-sun operations. Relying on SCCs keeps global operations but adds assessment work and legal risk if the destination's laws change.
 
 ## Lab
 
@@ -148,5 +152,7 @@ No lab repository is attached to this chapter. Use this self-contained exercise:
 
 - GDPR text: [Article 3](https://gdpr-info.eu/art-3-gdpr/) · [Article 9](https://gdpr-info.eu/art-9-gdpr/) · [Article 28](https://gdpr-info.eu/art-28-gdpr/) · [Article 33](https://gdpr-info.eu/art-33-gdpr/) · [Article 34](https://gdpr-info.eu/art-34-gdpr/) · [Article 89](https://gdpr-info.eu/art-89-gdpr/)
 - [CJEU, Case C-413/23 P, EDPS v SRB (Official Journal notice)](https://eur-lex.europa.eu/eli/C/2025/5551/oj/eng)
+- [EDPB Guidelines 05/2021 on what counts as a transfer](https://www.edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-052021-interplay-between-application-article-3_en)
+- [Faegre Drinker: Trump v. Slaughter and the Data Privacy Framework](https://www.faegredrinker.com/en/insights/publications/2026/9/trump-v-slaughter-implications-of-the-us-supreme-court-ruling-for-eu-us-data-transfers-and-the-data-privacy-framework)
 - [European Commission: adequacy decisions](https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/adequacy-decisions_en)
 - [European Data Protection Board: guidelines and recommendations](https://www.edpb.europa.eu/our-work-tools/general-guidance/guidelines-recommendations-best-practices_en)

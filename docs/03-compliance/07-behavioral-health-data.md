@@ -1,6 +1,6 @@
 # Behavioral health data architecture
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -42,15 +42,22 @@ flowchart TB
 
 ### What survived
 
-The headline "Part 2 is now HIPAA" is wrong in ways that matter to a design:
+The headline "Part 2 is now HIPAA" is wrong in ways that matter to a design. Three restrictions survived:
 
 1. **The notice still travels with the data.** Every disclosure made with the patient's consent must carry a prescribed written statement that the record is protected by Part 2, plus a copy of the consent or a clear explanation of its scope (§2.32). An interface that sends Part 2 data without that notice is non-compliant.
 2. **The bar on use against the patient binds everyone.** A Part 2 record cannot be used to investigate or charge the patient, or in civil, criminal, administrative or legislative proceedings against them, without the patient's specific consent or a court order. This applies to any person who obtains the record, however they obtained it (§2.12(d)(1)). A consent for legal proceedings cannot be combined with any other consent (§2.31(d)).
-3. **SUD counseling notes need their own consent.** The rule created this category, parallel to psychotherapy notes. A consent for them can only be combined with another consent for SUD counseling notes, and treatment cannot be made conditional on it (§2.31(b)).
-4. **Recipients outside HIPAA stay fully bound.** A lawful holder that is not a covered entity or business associate may redisclose only as the consent allows, or to its contractors under a written contract that passes on the Part 2 duties and the notice (§2.33(b)(3), (c)). Health information exchanges acting as intermediaries have extra consent rules (§2.31(a)(4)(ii)).
-5. **The accounting right is not yet enforceable.** The compliance date for §2.25 is tolled until HHS revises the HIPAA accounting rule at 45 CFR 164.528. Build the disclosure log now, because the look-back is three years.
+3. **Recipients outside HIPAA stay fully bound.** A lawful holder that is not a covered entity or business associate may redisclose only as the consent allows, or to its contractors under a written contract that passes on the Part 2 duties and the notice (§2.33(b)(3), (c)). Health information exchanges acting as intermediaries have extra consent rules (§2.31(a)(4)(ii)).
+
+The rule also brought two new things that are easy to miss:
+
+4. **SUD counseling notes need their own consent.** The rule created this category, parallel to psychotherapy notes. A consent for them can only be combined with another consent for SUD counseling notes, and treatment cannot be made conditional on it (§2.31(b)).
+5. **A right to an accounting of disclosures, not yet enforceable.** The compliance date for §2.25 is tolled until HHS revises the HIPAA accounting rule at 45 CFR 164.528. Build the disclosure log now, because the look-back is three years.
 
 Part 2 never restricted a patient's access to their own record (§2.23), so patient-access APIs do not need to hide SUD data from the patient.
+
+### How a vendor receives the data
+
+A software, cloud or billing vendor can receive a Part 2 program's records without patient consent as a **qualified service organization**. It agrees in writing (a QSOA) that it is fully bound by Part 2 when it handles the records and that, if necessary, it will resist efforts in judicial proceedings to obtain them except as Part 2 permits (§2.11). The exception covers only the information the vendor needs to provide its service (§2.12(c)(4)). Where the program is also a HIPAA covered entity, its business associate counts as a qualified service organization for PHI that is also a Part 2 record. Do not assume a standard BAA carries the Part 2 duties: put them in the contract.
 
 ## Do you still segment the data?
 
@@ -118,8 +125,8 @@ No lab repository is attached to this chapter. Use this self-contained exercise:
 3. **Use one breach process.** Part 2 programs follow the HIPAA Breach Notification Rule, so extend the existing runbook and do not build a second.
 4. **Put a legal-process gate in front of release.** Requests tied to proceedings against a patient need a different path from routine TPO disclosure.
 5. **Check state law.** Some states are stricter than the federal baseline for SUD and mental-health data. This is a per-state confirmation ([regional compliance](./05-regional-compliance.md)).
-6. **Provide break-glass access** with audit, whatever segmentation choice you make.
-7. **Trade-off:** labels and policy add engineering and testing effort; no labels make three surviving legal duties impossible to meet. Label-only is the minimum.
+6. **Provide break-glass access** with audit, whatever segmentation choice you make. Where records are still under Part 2 limits, disclosure without consent in a bona fide medical emergency rests on §2.51: it goes to medical personnel only, to the extent needed. Immediately afterwards the program must record in the patient's record the recipient's name and facility affiliation, who made the disclosure, the date and time, and the nature of the emergency. Make these required fields in the break-glass workflow.
+7. **Trade-off:** labels and policy add engineering and testing effort; no labels make the three surviving duties (the notice, the bar on use against the patient and the limits on recipients outside HIPAA) very hard to meet. Label-only is the minimum.
 
 ## Check yourself
 
@@ -134,6 +141,7 @@ No lab repository is attached to this chapter. Use this self-contained exercise:
 
 - [42 CFR Part 2 (eCFR)](https://www.ecfr.gov/current/title-42/chapter-I/subchapter-A/part-2)
 - [Federal Register: Confidentiality of SUD Patient Records final rule, 16 Feb 2024](https://www.federalregister.gov/documents/2024/02/16/2024-02544/confidentiality-of-substance-use-disorder-sud-patient-records)
+- [42 CFR 2.51 — medical emergencies](https://www.ecfr.gov/current/title-42/section-2.51) · [2.11 — definitions, including qualified service organization](https://www.ecfr.gov/current/title-42/section-2.11)
 - [HHS — 42 CFR Part 2 final rule fact sheet](https://www.hhs.gov/hipaa/for-professionals/regulatory-initiatives/fact-sheet-42-cfr-part-2-final-rule/index.html)
 - [HL7 terminology: v3 ActCode (privacy policy and sensitivity codes)](https://terminology.hl7.org/CodeSystem-v3-ActCode.html)
 - [HL7 — Data Segmentation for Privacy (DS4P)](https://www.hl7.org/implement/standards/product_brief.cfm?product_id=354)

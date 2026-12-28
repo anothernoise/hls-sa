@@ -1,6 +1,6 @@
 # Regional compliance: US, Canada, Europe & APAC
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -19,13 +19,19 @@ Which laws bind you depends on **where the patients and users are**, not where y
 flowchart TB
   Where["Where are the data subjects?"]
   Where --> US["United States<br/>HIPAA, 42 CFR Part 2, FTC rules,<br/>state laws"]
-  US --> CA["Canada<br/>PIPEDA or provincial law,<br/>provincial health-privacy laws"]
-  CA --> EU["EU and EEA<br/>GDPR Article 9, member-state law,<br/>European Health Data Space"]
-  EU --> UK["United Kingdom<br/>UK GDPR, Data Protection Act 2018,<br/>NHS DSPT"]
-  UK --> JP["Japan<br/>APPI"]
-  JP --> AU["Australia<br/>Privacy Act 1988,<br/>My Health Records Act"]
-  AU --> SG["Singapore<br/>PDPA, Health Information Act"]
-  SG --> All["Apply every regime that matches.<br/>They add up, they do not replace each other"]
+  Where --> CA["Canada<br/>PIPEDA or provincial law,<br/>provincial health-privacy laws"]
+  Where --> EU["EU and EEA<br/>GDPR Article 9, member-state law,<br/>NIS2, European Health Data Space"]
+  Where --> UK["United Kingdom<br/>UK GDPR, Data Protection Act 2018,<br/>NHS DSPT"]
+  Where --> JP["Japan<br/>APPI"]
+  Where --> AU["Australia<br/>Privacy Act 1988,<br/>My Health Records Act"]
+  Where --> SG["Singapore<br/>PDPA, Health Information Act"]
+  US --> All["Apply every regime that matches.<br/>They add up, they do not replace each other"]
+  CA --> All
+  EU --> All
+  UK --> All
+  JP --> All
+  AU --> All
+  SG --> All
 ```
 
 ## United States
@@ -58,10 +64,11 @@ Canada layers federal and provincial law, with real data-residency sensitivity:
 
 - **GDPR.** Health data is a special category under Article 9, needing a lawful basis *and* an Article 9 condition. See [GDPR and data residency](./03-gdpr-residency.md).
 - **Member-state law.** GDPR lets each country add conditions for health, genetic and research data. "GDPR-compliant" is not enough until you have checked the country.
+- **NIS2** (Directive (EU) 2022/2555) is the cybersecurity law that runs beside GDPR. Healthcare providers are among its listed sectors, broadly from medium size upwards. For a significant incident an in-scope entity owes its national CSIRT or competent authority an early warning within **24 hours** of becoming aware, an incident notification within 72 hours and a final report within one month of that notification (Article 23(4)). It applies through national law (Germany's has been in force since 6 December 2025), so check each state's transposition. It also requires supply-chain security, so expect hospital customers to pass duties into your contract. A SaaS or managed-service vendor can itself be in scope as a digital provider.
 - **European Health Data Space (EHDS).** The regulation entered into force on 26 March 2025 and phases in. The Commission is due to adopt the main implementing acts by March 2027. From March 2029, exchange of the first priority categories (patient summaries, ePrescriptions and eDispensations) applies in all member states, and the secondary-use rules start for most data categories. From March 2031 the second group follows (medical images, lab results, hospital discharge reports), and secondary use extends to the remaining categories such as genomic data. Secondary use needs a permit from a health data access body.
 - **EU AI Act.** High-risk obligations now apply from 2 December 2027 (Annex III systems) and 2 August 2028 (AI in Annex I products such as medical devices), after the 2026 Digital Omnibus on AI. See [EU AI Act](../06-ai-ml/06-eu-ai-act.md).
 
-**Design implication:** GDPR Article 9, plus the health-data law of each member state you serve. Treat EHDS as a plan-now, comply-later driver for data models and export formats.
+**Design implication:** GDPR Article 9, plus the health-data law of each member state you serve, plus NIS2 incident reporting where you or your customer are in scope. Treat EHDS as a plan-now, comply-later driver for data models and export formats.
 
 ## United Kingdom
 
@@ -77,7 +84,7 @@ The UK runs its own regime, close to EU GDPR but legally separate:
 
 APAC has no regional framework. Each market has its own privacy law and its own product regulator, and the two must not be confused.
 
-- **Japan.** The privacy law is the **Act on the Protection of Personal Information (APPI)**, enforced by the Personal Information Protection Commission (PPC). Medical history is "special care-required personal information", which in general needs the person's consent to acquire. Amendments promulgated on 17 July 2026 (Act No. 56 of 2026) add an administrative surcharge, rules for children's and biometric data, and wider exceptions for statistical use including AI training; the main changes take effect on a date to be set, no later than 17 July 2028. Secondary use of anonymised medical data has its own statute (the Next Generation Medical Infrastructure Act). The **PMDA** is the drug and device regulator, not a privacy authority.
+- **Japan.** The privacy law is the **Act on the Protection of Personal Information (APPI)**, enforced by the Personal Information Protection Commission (PPC). Medical history is "special care-required personal information", which in general needs the person's consent to acquire. Amendments promulgated on 17 July 2026 (Act No. 56 of 2026) add an administrative surcharge, rules for children's and biometric data, and wider exceptions for statistical use including AI training; the main changes take effect on a date to be set, no later than 17 July 2028. Secondary use of anonymised medical data has its own statute (the Next Generation Medical Infrastructure Act). A leak involving medical history is reportable to the PPC whatever the number of people: a preliminary report promptly (generally within 3 to 5 days), a final report within 30 days (60 if a wrongful act such as an attack may have caused it), and notice to the individuals. An entrusted processor can meet its reporting duty by notifying the business that entrusted the data. The **PMDA** is the drug and device regulator, not a privacy authority.
 - **Australia.** The privacy law is the **Privacy Act 1988** with its Australian Privacy Principles, enforced by the OAIC. Health information is sensitive information, and health service providers are covered whatever their turnover. The Notifiable Data Breaches scheme requires an assessment within 30 days and notification of the OAIC and affected people when serious harm is likely. The **My Health Records Act 2012** and **Healthcare Identifiers Act 2010** govern the national record and identifiers. The **TGA** regulates medical devices, including software.
 - **Singapore.** The **PDPA** is the general privacy law. A notifiable breach (significant harm, or 500 or more people) must be reported to the PDPC within 3 calendar days of being assessed as notifiable. The **Health Information Act** passed Parliament on 12 January 2026. It makes contribution to the National Electronic Health Record (NEHR) mandatory for licensed providers and sets cybersecurity and data security duties. Under MOH's implementation guidance, a notifiable incident must be reported to MOH **within 2 hours of that assessment**, with a detailed report within 14 days. It phases in: NEHR access provisions from 4 January 2027, then contribution and security duties by provider group from September 2027 to March 2030.
 
@@ -88,9 +95,9 @@ APAC has no regional framework. Each market has its own privacy law and its own 
 | | United States | Canada | EU / EEA | UK | Japan | Australia | Singapore |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Core privacy law | HIPAA; FTC rules; state laws | PIPEDA or provincial law | GDPR | UK GDPR, DPA 2018 | APPI | Privacy Act 1988 | PDPA |
-| Health layer | 42 CFR Part 2 | PHIPA and other provincial acts | Member-state law, EHDS | NHS DSPT | Anonymised medical data act | My Health Records Act | Health Information Act |
+| Health layer | 42 CFR Part 2 | PHIPA and other provincial acts | Member-state law, EHDS, NIS2 | NHS DSPT | Anonymised medical data act | My Health Records Act | Health Information Act |
 | Residency | No federal mandate | Often in-Canada by sector | Transfers need safeguards | Adequacy with EU to 2031 | Transfer rules in APPI | Cross-border principle in APPs | Transfer rules in PDPA |
-| Regulator breach clock | 60 days at most (HIPAA) | As soon as feasible | 72 hours | 72 hours | Check PPC rules | After a 30-day assessment | 3 days (PDPC); 2 hours (MOH, phased) |
+| Regulator breach clock | 60 days at most (HIPAA); state laws can be 30 days or less | As soon as feasible | 72 hours (GDPR); 24-hour early warning (NIS2) | 72 hours | 3 to 5 days, final in 30 (60) days | After a 30-day assessment | 3 days (PDPC); 2 hours (MOH, phased) |
 | Product regulator | FDA | Health Canada | Notified bodies under MDR and IVDR | MHRA | PMDA | TGA | HSA |
 
 ## Worked example: one incident, five clocks
@@ -99,13 +106,15 @@ A remote-monitoring vendor serves a US hospital (as a business associate), an On
 
 | Jurisdiction | The vendor's role | Who it tells | Clock |
 | --- | --- | --- | --- |
-| US | Business associate | The hospital, which then notifies individuals and HHS | 60 days at most by rule; the BAA will say far less |
+| US | Business associate | The hospital, which then notifies individuals and HHS; state law may add the attorney general | 60 days at most under HIPAA; state laws can be shorter; the BAA will say far less |
 | Ontario | Agent of the custodian | The clinic; the custodian handles notice under PHIPA | Per contract and PHIPA |
-| Germany | Processor | The hospital (controller), without undue delay; the controller has 72 hours to tell its authority | 72 hours from when the controller becomes aware |
+| Germany | Processor | The hospital (controller), without undue delay; the hospital tells its data protection authority and, if the incident is significant under NIS2, the BSI | 72 hours (GDPR); 24-hour early warning (NIS2), both from the hospital's awareness |
 | UK | Processor | The NHS trust, which reports to the ICO under UK GDPR | 72 hours for the controller |
 | Singapore | Data intermediary | The clinic group; once HIA duties apply to it, MOH within 2 hours of assessing the incident as notifiable | 2 hours, then 14 days for the full report |
 
 The shortest clock sets the design. To give the Singapore customer a usable report in time, the vendor needs tenant-scoped audit logs that answer "whose records were read" in minutes, a named on-call decision-maker, and pre-agreed notice templates. A shared database also means one incident triggers every regime at once. Per-region data stores would have limited this incident to one row of the table.
+
+State breach statutes apply beside HIPAA. California, for example, has required notice to affected residents within 30 calendar days since 1 January 2026, with limited exceptions, and a sample notice to the attorney general when more than 500 residents are affected. Check every state where the patients live, including how its law treats HIPAA-covered entities.
 
 ## Designing for multiple jurisdictions
 
@@ -144,6 +153,8 @@ This reasoning is what the [capstone](../10-sa-craft/03-capstone.md) exercises.
 - [HTI-5 final rule, Federal Register, 28 Oct 2026](https://www.federalregister.gov/documents/2026/10/28/2026-21943/health-data-technology-and-interoperability-onc-deregulatory-actions-to-unleash-prosperity)
 - [Office of the Privacy Commissioner of Canada — PIPEDA](https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/) and [breach reporting guidance](https://www.priv.gc.ca/en/privacy-topics/business-privacy/breaches-and-safeguards/privacy-breaches-at-your-business/gd_pb_201810/)
 - [Bill C-36 on LEGISinfo](https://www.parl.ca/legisinfo/en/bill/45-1/c-36) · [Quebec CAI (Law 25)](https://www.cai.gouv.qc.ca/) · [Ontario IPC (PHIPA)](https://www.ipc.on.ca/)
+- [NIS2 Directive (EUR-Lex)](https://eur-lex.europa.eu/eli/dir/2022/2555/oj/eng) · [Germany's NIS2 implementation (Freshfields)](https://www.freshfields.com/en/our-thinking/blogs/technology-quotient/germany-implements-nis2-what-you-need-to-know-now-102lwz4)
+- [Japan PPC: breach reporting (in Japanese)](https://www.ppc.go.jp/personalinfo/legal/leakAction/) · [California SB 446 deadlines (Pillsbury)](https://www.pillsburylaw.com/en/news-and-insights/california-data-breach-notification-requirements.html)
 - [European Health Data Space regulation](https://health.ec.europa.eu/ehealth-digital-health-and-care/european-health-data-space-regulation-ehds_en) · [European Commission adequacy decisions](https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/adequacy-decisions_en)
 - [NHS DSPT](https://www.dsptoolkit.nhs.uk/) and [DSPT changes (CAF alignment)](https://www.dsptoolkit.nhs.uk/News/DSPT-Changes) · [FHIR UK Core](https://simplifier.net/hl7fhirukcorer4)
 - [Japan PPC — APPI and related rules](https://www.ppc.go.jp/en/legal/) · [Japan PMDA](https://www.pmda.go.jp/english/)

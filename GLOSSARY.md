@@ -816,3 +816,6 @@ Transforming Episode Accountability Model — CMS's mandatory episode-based paym
 
 ## BALP
 IHE Basic Audit Log Patterns — an implementation guide that profiles FHIR `AuditEvent` for common operations, so different systems record access the same way. Ref: [IHE BALP](https://profiles.ihe.net/ITI/BALP/index.html). See [Well-Architected frameworks](docs/01-foundations/01-well-architected.md).
+
+## NIS2
+Directive (EU) 2022/2555 on cybersecurity, which covers health among its sectors and requires in-scope entities to give an early warning of a significant incident within 24 hours. It applies through each member state's transposing law. Ref: [Directive (EU) 2022/2555](https://eur-lex.europa.eu/eli/dir/2022/2555/oj). See [Regional compliance](docs/03-compliance/05-regional-compliance.md).

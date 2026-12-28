@@ -1,6 +1,6 @@
 # HIPAA
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -45,7 +45,7 @@ flowchart TB
 The rule governs *use and disclosure*. Four parts matter most to an architect:
 
 - **Treatment, payment and health care operations (TPO).** PHI may be used and disclosed for these without the patient's written authorisation. Most other purposes (marketing, most research, sale of data) need an authorisation or a specific exception.
-- **Minimum necessary** (§164.502(b)). For uses and disclosures other than treatment, limit PHI to what the purpose needs. This is the regulatory basis for column-level access, purpose-scoped views and field filtering in APIs.
+- **Minimum necessary** (§164.502(b)). Limit uses, disclosures and requests to the PHI the purpose needs. The exceptions include disclosures to, and requests by, a provider for treatment, disclosures to the patient, uses under an authorisation and uses required by law. The treatment exception does not give your own workforce, clinicians included, open access: internal use still needs role-based limits (§164.514(d)(2)). This is the regulatory basis for column-level access, purpose-scoped views and field filtering in APIs.
 - **Business associate agreements** (§164.502(e), §164.504(e)). A covered entity may hand PHI to a vendor only after obtaining written assurances, the BAA. A business associate must do the same with its own subcontractors.
 - **Individual right of access** (§164.524). A person may inspect and get a copy of their PHI in the designated record set. Today the covered entity must act within 30 days, with one 30-day extension. A final rule published on 19 November 2026 shortens this to 15 calendar days (one 30-day extension stays) and adds definitions of "electronic health record" and "personal health application". It takes effect on 19 January 2027 and regulated entities must comply by 19 July 2027. Design the export path now: a patient-facing FHIR API ([SMART on FHIR](../02-interoperability/05-smart-on-fhir.md)) answers an access request in seconds, a manual records-office process does not.
 
@@ -85,6 +85,12 @@ The notification duties apply only to **unsecured PHI**. PHI is secured when it 
 
 "Discovery" is the first day the breach is known, or would have been known with reasonable diligence, to anyone in the workforce or to an agent. Sixty days is an outer limit, not a target, and most BAAs set a much shorter contractual deadline for the business associate.
 
+### Enforcement and penalties
+
+The HHS Office for Civil Rights (OCR) enforces the three rules, starting from complaints, breach reports and compliance reviews. Outcomes range from corrective action to a settlement or a civil money penalty. Penalties are tiered by culpability (45 CFR 160.404): the organisation did not know; reasonable cause; willful neglect corrected within 30 days; willful neglect not corrected. The amounts are per violation, capped per calendar year for identical violations and adjusted for inflation, so look up the current figures. State attorneys general can also bring civil actions under HIPAA. Business associates are directly liable for their Security Rule and breach duties.
+
+Some violations are crimes, prosecuted by the Department of Justice. Knowingly obtaining or disclosing individually identifiable health information in violation of the law carries up to $50,000 and one year in prison, up to $100,000 and five years under false pretenses, and up to $250,000 and ten years with intent to sell or use it for commercial advantage, personal gain or malicious harm (42 U.S.C. 1320d-6).
+
 ## Worked example: an exposed export bucket
 
 A care-management SaaS vendor (a business associate) finds on 3 March that a storage bucket holding nightly exports was readable from the internet for 11 days. The exports cover 12,400 patients of one hospital customer, 9,800 of them living in one state.
@@ -121,7 +127,7 @@ Under the **Safe Harbor** method (§164.514(b)(2)), data stops being PHI when al
 15. IP addresses
 16. Biometric identifiers, including finger and voice prints
 17. Full-face photographs and comparable images
-18. Any other unique identifying number, characteristic or code
+18. Any other unique identifying number, characteristic or code, except a re-identification code permitted by §164.514(c) (not derived from information about the person, and with the mechanism kept secret)
 
 Two further conditions. Under identifier 3, all ages over 89, and any date element (including year) that reveals such an age, must be removed or grouped into a single "90 or older" category. And the covered entity must have **no actual knowledge** that the remaining information could identify a person.
 
@@ -168,6 +174,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "phi" {
 ```
 
 The same pattern applies elsewhere: databases encrypted with no public endpoint, Kubernetes API servers with RBAC and no anonymous access, and audit logging (CloudTrail, Cloud Audit Logs, Azure Monitor) enabled in every region.
+
+**Default logging does not record who read PHI.** Turn on data-access logging for every PHI store and test that a read appears. In AWS, CloudTrail skips S3 object reads until you add data events. In Google Cloud, Data Access audit logs are off by default except for BigQuery. In Azure, resource logs are collected only after you add a diagnostic setting. Without these you cannot say who opened an exposed bucket.
 
 **How long to keep audit logs.** The audit-controls standard (§164.312(b)) sets no retention period. The six-year rule (§164.316(b)(2)(i)) covers policies, procedures and the documentation the Security Rule requires. Keeping access logs for six years is a widely used convention, not a regulatory number. It is a defensible one, because breach investigations reach back years and state law or a customer contract may demand it. Decide it in the risk analysis and write it down.
 
@@ -226,6 +234,8 @@ Expected result for step 2: ZIP (keep three digits only where the population tes
 - [45 CFR Part 164 (eCFR) — Security, Privacy and Breach Notification Rules](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164)
 - [45 CFR 164.514 — de-identification, minimum necessary, limited data set](https://www.ecfr.gov/current/title-45/section-164.514)
 - [45 CFR 164.312 — technical safeguards](https://www.ecfr.gov/current/title-45/section-164.312)
+- [45 CFR 160.404 — civil money penalty tiers](https://www.ecfr.gov/current/title-45/section-160.404) · [42 U.S.C. 1320d-6 — criminal penalties](https://www.law.cornell.edu/uscode/text/42/1320d-6)
+- [AWS CloudTrail: logging data events](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html)
 - [HHS: guidance to render unsecured PHI unusable, unreadable or indecipherable](https://www.hhs.gov/hipaa/for-professionals/breach-notification/guidance/index.html)
 - [Federal Register: HIPAA Privacy Rule final rule, 19 Nov 2026](https://www.federalregister.gov/documents/2026/11/19/2026-23429/hipaa-privacy-rule-changes-to-support-coordinated-care-and-individual-engagement-and-reduce)
 - [Federal Register: HIPAA Security Rule proposed rule, 6 Jan 2025](https://www.federalregister.gov/documents/2025/01/06/2024-30983/hipaa-security-rule-to-strengthen-the-cybersecurity-of-electronic-protected-health-information)

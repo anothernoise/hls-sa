@@ -1,6 +1,6 @@
 # Ethics in health informatics & AI
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -63,10 +63,22 @@ equity**; and **promote AI that is responsive and sustainable**. WHO followed it
 with dedicated guidance on **large multi-modal models (LMMs)**, carrying 40+ recommendations —
 the recognition that generative models raise questions the 2021 framing did not fully anticipate.
 
-For an SA, the value of these is practical, not academic: they are the criteria a hospital AI
-governance committee or an EU regulator is likely to actually evaluate you against, and the
-[EU AI Act](../06-ai-ml/06-eu-ai-act.md)'s human-oversight and transparency obligations are
-recognizably the same ideas with legal force attached.
+For an SA, the value of these is practical, not academic: a hospital AI governance committee may
+use them as review criteria. Regulators apply the law instead (in the EU, the AI Act, MDR or IVDR
+and GDPR), although the [EU AI Act](../06-ai-ml/06-eu-ai-act.md)'s human-oversight and
+transparency obligations are recognizably the same ideas with legal force attached.
+
+## US health-system AI guidance
+
+In September 2025 the Joint Commission and the Coalition for Health AI (CHAI) released *Guidance on
+Responsible Use of AI in Healthcare* (RUAIH). It is voluntary guidance, not law, and covers AI
+policies and governance, patient privacy and transparency, data security and use protections,
+quality monitoring, voluntary reporting of AI safety events, risk and bias assessment, and
+education and training. A voluntary Joint Commission certification for responsible AI use followed
+in 2026. The National Academy of Medicine's *AI Code of Conduct for Health and Medicine* (May 2025)
+adds principles and commitments. For a US health-system customer, ask which of these its AI
+committee uses and map your review record to it: expect requests for local validation evidence,
+monitoring and a route for reporting safety events.
 
 ## Ethics for health IT systems (not only AI)
 
@@ -157,7 +169,7 @@ one applies before escalating:
 | Body | Scope | What it needs from you |
 | --- | --- | --- |
 | **IRB** | Research involving human subjects | Protocol, data flows, consent model — engage early, per [discovery](../10-sa-craft/00-discovery-requirements.md) |
-| **AI governance committee** | Clinical AI deployment (increasingly standard at health systems) | Intended use, validation and subgroup evidence, monitoring plan |
+| **AI governance committee** | Clinical AI deployment (increasingly standard at health systems) | Intended use, validation and subgroup evidence, monitoring plan; in the US, often mapped to the Joint Commission and CHAI guidance |
 | **Data governance / stewardship board** | Secondary use and data-sharing requests | Purpose, recipients, [consent](./09-consent-management-architecture.md) basis, [lineage](../05-data-platforms/07-data-lineage-provenance.md) |
 | **Privacy office / DPO** | Regulatory privacy compliance | The compliance floor — necessary, not sufficient |
 
@@ -203,6 +215,7 @@ is under most strain, and one design change that would reduce the concern.
 ## Further reading
 
 - [WHO — Ethics and governance of artificial intelligence for health (2021)](https://www.who.int/publications/i/item/9789240029200) · [WHO — guidance on large multi-modal models (2024)](https://www.who.int/news/item/18-01-2024-who-releases-ai-ethics-and-governance-guidance-for-large-multi-modal-models)
+- [Joint Commission and CHAI — Responsible Use of AI in Healthcare (2025)](https://www.chai.org/news/joint-commission-and-coalition-for-health-ai-chai-release-initial-guidance) · [NAM — AI Code of Conduct for Health and Medicine (2025)](https://www.nationalacademies.org/publications/29087)
 - [Obermeyer et al., "Dissecting racial bias in an algorithm used to manage the health of populations", Science 2019](https://pubmed.ncbi.nlm.nih.gov/31649194/)
 - [45 CFR 92.210 — nondiscrimination in the use of patient care decision support tools](https://www.ecfr.gov/current/title-45/section-92.210)
 - [The Belmont Report (HHS OHRP)](https://www.hhs.gov/ohrp/regulations-and-policy/belmont-report/index.html) · [45 CFR Part 46 — protection of human subjects](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-A/part-46)

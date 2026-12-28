@@ -1,6 +1,6 @@
 # Which compliance regime applies? A decision guide
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -24,7 +24,9 @@ flowchart TB
   Q1{"1. Does it hold health data<br/>about identifiable people?"}
   Q1 -->|"Yes"| J["Add the privacy law of every<br/>jurisdiction where those people are"]
   Q1 -->|"No"| Q3
-  J --> Q2{"2. US data: is the organisation a<br/>covered entity or business associate?"}
+  J --> QUS{"Is any of it about<br/>people in the US?"}
+  QUS -->|"Yes"| Q2{"2. US data: is the organisation a<br/>covered entity or business associate?"}
+  QUS -->|"No"| Q3
   Q2 -->|"Yes"| H["HIPAA, state law,<br/>42 CFR Part 2 for SUD records"]
   Q2 -->|"No"| F["FTC Health Breach Notification Rule,<br/>FTC Act, state consumer-health laws"]
   H --> Q3
@@ -49,11 +51,11 @@ Jurisdiction follows the people the data is about, not your cloud region. If the
 
 | Where the people are | Core privacy law | Health-specific layer | Breach clock to the regulator |
 | --- | --- | --- | --- |
-| United States | HIPAA if question 2 is yes; otherwise FTC rules and state law | 42 CFR Part 2; state health-privacy laws | HIPAA: 60 days at most, see [HIPAA](./00-hipaa.md) |
+| United States | HIPAA if question 2 is yes; otherwise FTC rules and state law | 42 CFR Part 2; state health-privacy laws | HIPAA: 60 days at most, see [HIPAA](./00-hipaa.md). State breach laws can be 30 days or less: check each state |
 | Canada | PIPEDA, or a substantially similar provincial law | Provincial health laws such as Ontario's PHIPA | PIPEDA: as soon as feasible when there is a real risk of significant harm |
-| EU / EEA | GDPR, Article 9 for health data | Member-state health and research law; EHDS phasing in | 72 hours (Article 33) |
+| EU / EEA | GDPR, Article 9 for health data | Member-state health and research law; EHDS phasing in | 72 hours (Article 33); 24-hour early warning under NIS2 for in-scope health entities |
 | United Kingdom | UK GDPR and the Data Protection Act 2018 | NHS DSPT if you touch NHS data | 72 hours |
-| Japan | Act on the Protection of Personal Information (APPI) | Medical history is "special care-required" information | Report to the PPC; check its current rules for timing |
+| Japan | Act on the Protection of Personal Information (APPI) | Medical history is "special care-required" information | PPC: preliminary report generally within 3 to 5 days, final within 30 days (60 if a wrongful act may be the cause) |
 | Australia | Privacy Act 1988 and the Australian Privacy Principles | My Health Records Act 2012 | Notifiable Data Breaches scheme: assess within 30 days, then notify |
 | Singapore | Personal Data Protection Act (PDPA) | Health Information Act (passed January 2026, expected in force early 2027) | PDPA: 3 calendar days after assessing the breach as notifiable |
 
@@ -82,7 +84,7 @@ Question 3 is about what the system *supports*: clinical trials, laboratory stud
 | AI placed on the market or used in the EU | EU AI Act. High-risk obligations apply from 2 December 2027 for Annex III systems and from 2 August 2028 for AI in Annex I products such as medical devices. See [EU AI Act](../06-ai-ml/06-eu-ai-act.md) |
 | AI that is, or is part of, a medical device | The device regulator's AI expectations, for example FDA's predetermined change control plans |
 | A US provider or plan receiving federal funds uses a tool to support clinical decisions | ACA Section 1557 rule, 45 CFR 92.210: no discrimination through patient care decision support tools, with a duty to identify and mitigate the risk |
-| Predictive decision support inside ONC-certified health IT | The decision support intervention criterion. The HTI-5 final rule, effective 28 December 2026, removed its "source attribute" (model-card style) and risk-management requirements, so do not plan on certification to deliver model transparency. HTI-1 never required a model to "meet" the FAVES principles |
+| Predictive decision support inside ONC-certified health IT | The decision support intervention criterion. The HTI-5 final rule, effective 28 December 2026, removed its "source attribute" (model-card style) and risk-management requirements, so do not plan on certification to deliver model transparency. |
 
 ## Worked example: a triage record
 
@@ -104,6 +106,7 @@ q5_ai:
 regimes:
   - HIPAA (video visits) and state law
   - FTC Health Breach Notification Rule and Washington MHMDA (symptom app, US)
+  - ACA Section 1557, 45 CFR 92.210 (nurse follow-up ranking, video-visit patients)
   - UK GDPR and DPA 2018 (symptom app, UK)
 assurance: HITRUST or SOC 2, driven by customer contracts
 open_questions:

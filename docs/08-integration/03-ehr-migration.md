@@ -125,22 +125,29 @@ after both have been keyed to the new patient identifier and to
 
 ```sql
 WITH legacy AS (
-  SELECT x.target_patient_id AS patient_id, m.rxnorm_code
+  SELECT x.target_patient_id AS patient_id, m.rxnorm_code,
+         m.dose_value, m.dose_unit, m.route_code, m.frequency_code
   FROM legacy_extract.active_medication AS m
   JOIN conversion.patient_crosswalk AS x ON x.legacy_mrn = m.legacy_mrn
 ),
 target AS (
-  SELECT patient_id, rxnorm_code
+  SELECT patient_id, rxnorm_code, dose_value, dose_unit, route_code, frequency_code
   FROM target_load.active_medication
 )
 SELECT COALESCE(l.patient_id, t.patient_id)   AS patient_id,
        COALESCE(l.rxnorm_code, t.rxnorm_code) AS rxnorm_code,
        CASE WHEN t.patient_id IS NULL THEN 'missing_in_target'
-            ELSE 'unexpected_in_target' END    AS problem
+            WHEN l.patient_id IS NULL THEN 'unexpected_in_target'
+            ELSE 'sig_differs' END            AS problem
 FROM legacy AS l
 FULL OUTER JOIN target AS t
   ON t.patient_id = l.patient_id AND t.rxnorm_code = l.rxnorm_code
-WHERE l.patient_id IS NULL OR t.patient_id IS NULL;
+WHERE l.patient_id IS NULL
+   OR t.patient_id IS NULL
+   OR l.dose_value     IS DISTINCT FROM t.dose_value
+   OR l.dose_unit      IS DISTINCT FROM t.dose_unit
+   OR l.route_code     IS DISTINCT FROM t.route_code
+   OR l.frequency_code IS DISTINCT FROM t.frequency_code;
 ```
 
 Three things make it useful. A legacy medication with no RxNorm mapping has a null code, never
@@ -169,8 +176,16 @@ sex is a strong sign of an overlay, but agreement does not clear a pair, so comp
 addresses and other identifiers too. Run the
 same pattern for allergies, problems and immunizations, then give clinicians a sample of
 charts to review side by side, weighted toward complex patients (transplant, oncology,
-anticoagulation, pediatrics), because automated checks cannot see a dose that was mapped to
-the wrong unit of measure.
+anticoagulation, pediatrics), as a second layer behind the
+automated comparison. The query assumes dose units, routes and frequencies are already mapped
+to one code set on both sides; where the conversion changes units on purpose, compare the
+converted value against the mapping table. A value that is wrong in the source passes every
+comparison, and only a clinician reading the chart will catch it.
+
+**Plan the extraction routes early.** ONC-certified systems offer an electronic health
+information export (45 CFR 170.315(b)(10)); C-CDA and FHIR Bulk exports cover only part of the
+record; vendor database or reporting extracts reach more but need mapping and a contract that
+allows them. Write down what each route omits.
 
 ## Cutover mechanics and downtime
 

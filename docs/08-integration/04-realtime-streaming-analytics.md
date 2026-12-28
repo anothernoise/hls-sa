@@ -100,9 +100,12 @@ The published record is sobering:
   company, Bayesian Health, received an FDA clearance for a sepsis flagging device in 2026
   (see the regulatory note).
 - **Retrospective studies report much better numbers.** SepsisAI (Gupta et al., *PLOS Digital
-  Health* 2024) reports a 3.18% false-alarm ratio and a median four-hour lead time, but on the
-  PhysioNet 2019 challenge dataset, not in a deployed system. Treat such figures as an upper
-  bound until a prospective evaluation exists.
+  Health* 2024) headlines a 3.18% false-alarm ratio and a median four-hour lead time. That ratio
+  comes from a test set that is half sepsis cases, drawn from the PhysioNet 2019 challenge data.
+  On the authors' second test set, built at the dataset's 7.2% sepsis prevalence, the positive
+  predictive value was 70.21%: about 30% of alerts were false, roughly ten times the headline.
+  Neither is a deployed system. Treat such figures as an upper bound until a prospective
+  evaluation exists.
 
 ### Worked example: what the Wong numbers mean on a ward
 
@@ -123,12 +126,19 @@ and two thirds of sepsis cases produced none. Do this arithmetic with the custom
 prevalence and the model's operating point **before** building anything; it decides whether
 the project is worth doing.
 
+For a model you have not deployed, work forward from its sensitivity and specificity. With `N`
+patients, true alerts are `sensitivity x prevalence x N` and false alerts are
+`(1 - specificity) x (1 - prevalence) x N`. At 97.05% sensitivity and 96.75% specificity, per
+1,000 patients at 7% prevalence that is about 68 true and 30 false alerts (31% false). At 2%
+prevalence the same model gives about 19 true and 32 false (62% false).
+
 ### Reducing alerts by requiring persistence
 
-The technique that most reduces false alarms is to alert on a sustained pattern instead of a
+A common way to reduce false alarms is to alert on a sustained pattern instead of a
 single crossing. SepsisAI's rule is a concrete example: a *warning* whenever the hourly score
 crosses 0.5, an *alert* only after three warnings inside a five-hour window. On its test data
-single warnings had a 21.39% false-alarm ratio and the persistence rule 3.18%. Per patient:
+single warnings had a 21.39% false-alarm ratio and the persistence rule 3.18% (both on the
+balanced set, so the ward figures would be far higher). Per patient:
 
 ```python
 from collections import deque
@@ -151,7 +161,8 @@ With hourly scores the window holds five of them. The code requires scores in ev
 order; late or corrected charting is normal, so decide whether to re-run the window from the
 stored scores instead of rejecting them.
 
-The trade-off is explicit: persistence buys specificity with lead time. Add a lock-out after
+The trade-off is explicit: persistence buys specificity with lead time and sensitivity, because
+a short or sparsely charted deterioration never collects three warnings. Measure both losses. Add a lock-out after
 an alert fires (so one episode produces one alert), suppression for patients already on a
 sepsis pathway, and an explicit state for "no recent data", which is different from "normal".
 

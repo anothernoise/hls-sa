@@ -1,6 +1,6 @@
 # FHIR R4
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -105,6 +105,16 @@ Authorization: Bearer eyJ...
 
 The server answers `202 Accepted` with a `Content-Location` header: the status URL.
 
+This `GET` form is the 1.0.0 style that certification requires. Bulk Data **4.0.0 removes it**: a 4.0.0 server takes only `POST` to the same path, with `Content-Type: application/fhir+json` and the parameters in a body:
+
+```json
+{ "resourceType": "Parameters", "parameter": [
+  { "name": "_type", "valueUri": "Patient" },
+  { "name": "_type", "valueUri": "Observation" },
+  { "name": "_type", "valueUri": "Condition" },
+  { "name": "_since", "valueInstant": "2026-12-01T00:00:00Z" } ] }
+```
+
 **2. Poll** the status URL. While the job runs it returns `202`, often with `X-Progress` and `Retry-After`. Honour `Retry-After`; servers answer `429` to impatient clients.
 
 **3. Download.** When complete, the status URL returns `200` with a manifest:
@@ -122,7 +132,7 @@ The server answers `202 Accepted` with a `Content-Location` header: the status U
 }
 ```
 
-Fetch each file (with the token when `requiresAccessToken` is true), then use `transactionTime` as the `_since` of the next run. US certification requires Bulk Data 1.0.0 with **group export**; newer releases of the guide exist (4.0.0 was published in December 2026), so check which one a server implements. In practice exports of large groups can take hours, and some servers allow only one job at a time, so schedule them and design for retry.
+Fetch each file (with the token when `requiresAccessToken` is true), then use `transactionTime` as the `_since` of the next run. US certification requires Bulk Data 1.0.0 with **group export**; newer releases of the guide exist (4.0.0 was published in December 2026), so check which one a server implements. A [4.0.0](https://build.fhir.org/ig/HL7/bulk-data/en/changes.html) manifest has no `request` element and calls the `error` array `outcome`. In practice exports of large groups can take hours, and some servers allow only one job at a time, so schedule them and design for retry.
 
 ## Events: Subscriptions and CDS Hooks
 
@@ -139,7 +149,7 @@ Both are named in ONC's API standards (45 CFR 170.215), although support still v
 | --- | --- | --- |
 | **Transport** | MLLP over TCP | HTTPS REST |
 | **Format** | Pipe-delimited segments | JSON or XML |
-| **First released** | 1987 | 2014 (trial use); R4 in 2019 |
+| **First released** | 1988 (version 2.0) | 2014 (trial use); R4 in 2019 |
 | **Deployment** | Ubiquitous inside hospitals | Required for certified EHR and payer APIs; the default for apps |
 | **Tooling** | Integration engine | Any HTTP client |
 | **Semantics** | Loose (local variation, Z-segments) | Resource model constrained by implementation guides |

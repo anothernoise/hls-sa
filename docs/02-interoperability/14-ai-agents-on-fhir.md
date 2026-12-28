@@ -1,6 +1,6 @@
 # AI agents on FHIR
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -87,10 +87,25 @@ Whichever you choose, mirror [SMART scopes](./05-smart-on-fhir.md) on tools. A t
 `search_observations` needs `patient/Observation.rs` or `user/Observation.rs`, not
 `system/*.cruds`.
 
+### Where the patient comes from
+
+The token the client presents to the MCP server is an ordinary OAuth token for that server.
+It carries no SMART launch context, so nothing in it says which chart is open. The patient has
+to come from a trusted source, never from model output or tool arguments.
+
+| Token option | Where the patient id comes from | How it is checked |
+| --- | --- | --- |
+| **Service credentials** | A server-side binding: the trusted application that opened the chart registers user and patient with the MCP server over its own authenticated channel | The server finds the binding from the token's `sub`, confirms in its own permission source that this user may see this patient, and adds the patient to every query. No binding, no answer |
+| **MCP server as a SMART app** | The `patient` value in the EHR's token response (EHR launch or `launch/patient`), stored with that user's grant | The server links the EHR identity (`fhirUser`) to the MCP token's subject. A `patient/` scope also makes the EHR enforce the patient; with `user/` scopes the server must |
+| **Token exchange** | A patient claim or launch context issued by the authorization server. Neither RFC 8693 nor MCP defines one, so it is an agreement with that server | The FHIR server enforces the claim on the exchanged token; the client cannot set it |
+
+If a user can have several charts open, a binding by user alone is ambiguous. Have the trusted
+application issue a short-lived context handle that the host sends in request metadata, not in
+tool arguments, and check that the handle belongs to this user.
+
 ### Delegation chains: possible in the standard, rare in practice
 
-An earlier edition of this chapter said standard OAuth carries no record of a delegation chain.
-That was too strong. **RFC 8693** defines the `act` (actor) claim, and nested `act` claims
+**RFC 8693** defines the `act` (actor) claim, and nested `act` claims
 express a chain. A token exchange request:
 
 ```http
@@ -155,8 +170,8 @@ visible and testable.
 
 Points to notice:
 
-- **No patient parameter.** The server takes the patient from the authorized context, so the
-  model cannot be talked into querying someone else.
+- **No patient parameter.** The server takes the patient from the trusted context described
+  above, so the model cannot be talked into querying someone else.
 - **Bounded output.** The server adds `_count`, `_elements` and a date window. A Bundle of ten
   thousand Observations is a cost, latency and privacy problem at once.
 - **Annotations are hints.** The specification says clients must treat them as untrusted unless

@@ -1,6 +1,6 @@
 # FHIR version migration & compatibility: R4, R4B & R5
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -40,8 +40,8 @@ flowchart TB
 | **R6** | 6.0.0-ballot5 (Jul 2026) | Second full normative ballot | Not a build target. Watch it. |
 
 **R4 is not "all normative".** HL7 publishes it as *mixed normative and STU*. `Patient`,
-`Observation` and the infrastructure resources (`Bundle`, `CapabilityStatement`, the terminology
-and conformance resources) are normative, so HL7's inter-version rules protect them. `Encounter`
+`Observation` and core infrastructure resources (for example `Bundle`, `CapabilityStatement`,
+`StructureDefinition`, `CodeSystem` and `ValueSet`) are normative, so HL7's inter-version rules protect them. `Encounter`
 (maturity level 2), `Condition` and `MedicationRequest` (level 3) are trial use in R4. That is
 exactly why R5 was allowed to reshape them. The stability you rely on in practice comes less from
 the core spec than from regulation pinning R4: 45 CFR 170.215 adopts FHIR 4.0.1, US Core 6.1.0

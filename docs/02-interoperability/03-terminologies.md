@@ -1,6 +1,6 @@
 # Clinical terminologies
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -44,6 +44,7 @@ flowchart TB
 | **ICD-10-PCS** | Inpatient hospital procedures | CMS | `http://www.cms.gov/Medicare/Coding/ICD10` | Free |
 | **CPT** | Professional services and procedures | American Medical Association | `http://www.ama-assn.org/go/cpt` | **Copyright AMA; any use, reference or display of CPT content needs an AMA licence, with royalties and separate terms for AI use** |
 | **HCPCS Level II** | Supplies, drugs, services not in CPT | CMS | `https://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets` | Free |
+| **CDT** | Dental procedures | American Dental Association | `http://www.ada.org/cdt` | **Copyright ADA; needs a licence** |
 | **LOINC** | Lab tests, vital signs, documents, survey items | Regenstrief Institute | `http://loinc.org` | Free under the LOINC licence |
 | **RxNorm** | Clinical drugs, normalized by ingredient, strength and form | NLM | `http://www.nlm.nih.gov/research/umls/rxnorm` | Free; some source vocabularies inside it need a UMLS licence |
 | **NDC** | Drug *packages* as marketed (labeler, product, package) | FDA | `http://hl7.org/fhir/sid/ndc` | Free |
@@ -91,7 +92,16 @@ Match on `system` plus `code`, never on `display`: display strings vary by relea
 
 ## Value sets and bindings
 
-A **value set** is a curated list of codes from one or more code systems for a purpose ("LOINC codes that count as an HbA1c result"). A **binding** ties an element to a value set with a strength:
+A **value set** is a curated selection of codes from one or more code systems for a purpose ("LOINC codes that count as an HbA1c result"). It can list its codes one by one, or define them by a rule that a terminology server expands. Cohorts are usually built by rule. "Any diabetes" in SNOMED CT is concept `73211009` and all its descendants, written `<< 73211009` in SNOMED's Expression Constraint Language (ECL), or as an `is-a` filter in a FHIR `ValueSet`:
+
+```json
+{ "compose": { "include": [ { "system": "http://snomed.info/sct",
+  "filter": [ { "property": "concept", "op": "is-a", "value": "73211009" } ] } ] } }
+```
+
+This picks up type 2 diabetes (`44054006`) without naming it, and its membership changes with each SNOMED CT release.
+
+A **binding** ties an element to a value set with a strength:
 
 | Strength | Meaning |
 | --- | --- |
@@ -189,7 +199,7 @@ No repository is needed; the exercise uses the public test terminology server.
 3. What is the difference between RxNorm and NDC, and which one appears on a pharmacy claim?
 4. US Core binds `Procedure.code` at extensible strength. Which code systems does its value set include, and when is a local code acceptable?
 5. Your ETL maps 82% of distinct source diagnosis codes. What else must you measure before judging that, and why?
-6. Which code system needs a paid licence before its descriptions can be redistributed?
+6. Name two procedure code sets whose owners require a licence before their descriptions can be redistributed.
 
 ## Further reading
 

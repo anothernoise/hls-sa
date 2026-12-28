@@ -1,6 +1,6 @@
 # SDOH & health equity data
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -36,8 +36,7 @@ flowchart TB
 
 ## The policy baseline, as of December 2026
 
-The earlier edition of this chapter said Z-code documentation would matter more over time. The
-federal direction reversed in 2025. Standards kept advancing; federal payment and reporting
+The federal direction reversed in 2025. Standards kept advancing; federal payment and reporting
 incentives were withdrawn.
 
 | Area | What happened | Source |
@@ -95,14 +94,18 @@ requested, accepted, completed or rejected, and carries the result in `output`.
 Abbreviated instances, adapted from the IG's examples.
 
 ```json
-{ "resourceType": "Observation", "status": "final",
+{ "resourceType": "Observation", "id": "hvs-risk", "status": "final",
+  "category": [
+    { "coding": [ { "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "survey" } ] },
+    { "coding": [ { "system": "http://hl7.org/fhir/us/core/CodeSystem/us-core-category", "code": "sdoh" } ] } ],
+  "effectiveDateTime": "2026-11-18",
   "code": { "coding": [ { "system": "http://loinc.org", "code": "88124-3", "display": "Food insecurity risk [HVS]" } ] },
   "subject": { "reference": "Patient/p1" },
   "valueCodeableConcept": { "coding": [ { "system": "http://loinc.org", "code": "LA19952-3", "display": "At risk" } ] } }
 ```
 
 ```json
-{ "resourceType": "Condition",
+{ "resourceType": "Condition", "id": "food-insecurity",
   "category": [ { "coding": [ { "system": "http://hl7.org/fhir/us/core/CodeSystem/condition-category", "code": "health-concern" } ] } ],
   "code": { "coding": [
     { "system": "http://snomed.info/sct", "code": "733423003", "display": "Food insecurity" },
@@ -112,7 +115,7 @@ Abbreviated instances, adapted from the IG's examples.
 ```
 
 ```json
-{ "resourceType": "ServiceRequest", "status": "active", "intent": "order",
+{ "resourceType": "ServiceRequest", "id": "food-pantry-referral", "status": "active", "intent": "order",
   "code": { "coding": [ { "system": "http://snomed.info/sct", "code": "467771000124109",
             "display": "Assistance with application for food pantry program" } ] },
   "subject": { "reference": "Patient/p1" },
@@ -120,7 +123,7 @@ Abbreviated instances, adapted from the IG's examples.
 ```
 
 ```json
-{ "resourceType": "Task",
+{ "resourceType": "Task", "id": "referral-task",
   "meta": { "profile": [ "http://hl7.org/fhir/us/sdoh-clinicalcare/StructureDefinition/SDOHCC-TaskForReferralManagement" ] },
   "status": "completed", "intent": "order",
   "code": { "coding": [ { "system": "http://hl7.org/fhir/CodeSystem/task-code", "code": "fulfill" } ] },
@@ -131,6 +134,14 @@ Abbreviated instances, adapted from the IG's examples.
       "system": "http://hl7.org/fhir/us/sdoh-clinicalcare/CodeSystem/SDOHCC-CodeSystemTemporaryCodes",
       "code": "resulting-activity" } ] },
     "valueReference": { "reference": "Procedure/food-pantry-assistance" } } ] }
+```
+
+```json
+{ "resourceType": "Procedure", "id": "food-pantry-assistance", "status": "completed",
+  "basedOn": [ { "reference": "ServiceRequest/food-pantry-referral" } ],
+  "code": { "coding": [ { "system": "http://snomed.info/sct", "code": "467771000124109",
+            "display": "Assistance with application for food pantry program" } ] },
+  "subject": { "reference": "Patient/p1" } }
 ```
 
 Other Z-codes you will see: Z59.00–Z59.02 (homelessness, unspecified, sheltered, unsheltered),
@@ -159,7 +170,9 @@ and the source learns of changes by subscription notification or by polling.
 - **The loop does not close.** The CBO has no capacity or no staff time to update status. Design
   for "no response after N days" as a normal state with an owner, not an error.
 - **The directory rots.** Programme eligibility, hours and capacity change weekly. A referral to
-  a closed programme is worse than none.
+  a closed programme is worse than none. Ask coordination platforms to exchange directory data
+  in Open Referral's [Human Services Data Specification (HSDS)](https://github.com/openreferral/specification),
+  so it is not locked into one platform.
 - **Screening without capacity to respond.** Asking about needs that nobody can address harms
   trust. Decide what you can act on before you screen at scale.
 - **Vendor lock-in.** If referrals live only in a platform's proprietary model, you cannot
@@ -208,8 +221,10 @@ groups, and needs different data.
 
 Self-contained, with synthetic data.
 
-1. Using the four JSON instances above, build a FHIR transaction Bundle for one synthetic
-   patient and validate it against the SDOH Clinical Care package with the HL7 validator.
+1. Using the JSON instances above, add a `Patient` (`p1`) and an `Organization`
+   (`coordination-platform`), build a FHIR transaction Bundle and validate it against the SDOH
+   Clinical Care package with the HL7 validator. The instances are abbreviated, so expect
+   errors for further required elements; add them and note what each profile demands.
 2. Write the search a referring system would poll to find its open referral tasks:
    `GET [base]/Task?status=requested,accepted,in-progress&code=fulfill`. Decide the polling
    interval and what happens after 14 days without change.

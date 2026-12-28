@@ -1,6 +1,6 @@
 # Clinical trial technology
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -112,13 +112,16 @@ A Dataset-JSON v1.1 file is one dataset: a header, column metadata and rows as a
   "label": "Laboratory Test Results",
   "columns": [
     { "itemOID": "IT.LB.STUDYID",  "name": "STUDYID",  "label": "Study Identifier", "dataType": "string" },
+    { "itemOID": "IT.LB.DOMAIN",   "name": "DOMAIN",   "label": "Domain Abbreviation", "dataType": "string" },
     { "itemOID": "IT.LB.USUBJID",  "name": "USUBJID",  "label": "Unique Subject Identifier", "dataType": "string" },
+    { "itemOID": "IT.LB.LBSEQ",    "name": "LBSEQ",    "label": "Sequence Number", "dataType": "integer" },
     { "itemOID": "IT.LB.LBTESTCD", "name": "LBTESTCD", "label": "Lab Test Short Name", "dataType": "string" },
+    { "itemOID": "IT.LB.LBTEST",   "name": "LBTEST",   "label": "Lab Test or Examination Name", "dataType": "string" },
     { "itemOID": "IT.LB.LBORRES",  "name": "LBORRES",  "label": "Result in Original Units", "dataType": "string" },
     { "itemOID": "IT.LB.LBORRESU", "name": "LBORRESU", "label": "Original Units", "dataType": "string" },
     { "itemOID": "IT.LB.LBDTC",    "name": "LBDTC",    "label": "Date/Time of Specimen Collection", "dataType": "string" }
   ],
-  "rows": [ [ "ABC-123", "ABC-123-0042", "GLUC", "5.4", "mmol/L", "2026-11-18T08:30" ] ]
+  "rows": [ [ "ABC-123", "LB", "ABC-123-0042", 1, "GLUC", "Glucose", "5.4", "mmol/L", "2026-11-18T08:30" ] ]
 }
 ```
 
@@ -136,7 +139,7 @@ write, validate and maintain the pipeline.
 
 ```json
 { "resourceType": "Observation", "status": "final",
-  "code": { "coding": [ { "system": "http://loinc.org", "code": "2345-7" } ] },
+  "code": { "coding": [ { "system": "http://loinc.org", "code": "14749-6" } ] },
   "subject": { "reference": "Patient/8842" },
   "effectiveDateTime": "2026-11-18T08:30:00-05:00",
   "valueQuantity": { "value": 5.4, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" } }
@@ -145,14 +148,18 @@ write, validate and maintain the pipeline.
 | SDTM LB variable | Value | Source and rule |
 | --- | --- | --- |
 | `STUDYID` | ABC-123 | Constant for the study |
+| `DOMAIN` | LB | Constant for the domain |
 | `USUBJID` | ABC-123-0042 | From the enrolment log, never the EHR patient id |
+| `LBSEQ` | 1 | Assigned by the pipeline, unique within the subject in this domain |
 | `LBTESTCD` / `LBTEST` | GLUC / Glucose | LOINC code translated to CDISC controlled terminology |
-| `LBLOINC` | 2345-7 | `Observation.code` |
+| `LBLOINC` | 14749-6 | `Observation.code`: serum or plasma glucose in moles per volume. A mg/dL result carries a different code, 2345-7 |
 | `LBORRES` / `LBORRESU` | 5.4 / mmol/L | `valueQuantity`, as collected |
 | `LBDTC` | 2026-11-18T08:30 | `effectiveDateTime` in ISO 8601 |
 
-The row above is the Dataset-JSON example. Treat this mapping as illustrative and check the
-IG's laboratory table and the current SDTMIG for the full rules.
+These are the values in the Dataset-JSON example above (which leaves out `LBLOINC`). The record is
+abbreviated: expected variables such as `VISITNUM` and the standardized results (`LBSTRESC`,
+`LBSTRESN`, `LBSTRESU`) are not shown. Treat this mapping as illustrative and check the IG's
+laboratory table and the current SDTMIG for the full rules.
 
 **Where it fails.**
 

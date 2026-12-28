@@ -1,6 +1,6 @@
 # Canadian HLS architecture
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -47,7 +47,8 @@ The standards stack, from meaning to wire format:
   standard: data elements, value sets and a common data model.
 - **CACDI (Canadian Core Data for Interoperability)** — the core subset of that framework, the
   minimum data for point-of-care collection and exchange. It is the closest Canadian analogue to
-  USCDI. Version 3 was published in September 2026.
+  USCDI. A draft of Version 3 was published in September 2026; the latest final version is
+  Version 2 (March 2026).
 - **CA Core+** — Infoway's national core set of FHIR R4 profiles, which CIHI describes as
   working in tandem with CACDI. On Infoway's publishing site it is still a draft (1.2.0-DFT as
   of December 2026).
@@ -59,10 +60,19 @@ The standards stack, from meaning to wire format:
 Every one of these has a version in ballot or review at any given time. Pin the version in
 your design and re-check the publisher's page before each release.
 
-### Is any of it enforced? Not yet
+### Is any of it enforced? Mostly not
 
 Adoption of Infoway and CIHI standards is voluntary. Provinces adopt at their own pace, and
 procurement is the main lever: a province can require CA Core+ or PS-CA conformance in a tender.
+
+The exception to check first is Ontario. Under the
+[Digital Health Information Exchange regulation](https://www.ontariohealth.ca/digital/standards/info-exchange)
+(O. Reg. 329/04, sections 26 to 34, in force since 1 January 2021), Ontario Health sets
+interoperability specifications that health information custodians and their vendors have to
+meet. Since 1 January 2025, accredited community pharmacies and integrated community health
+service centres must also contribute certain data to the provincial electronic health record
+following those specifications. These are Ontario Health's specifications, so do not assume
+that CA Core+ conformance satisfies them.
 
 That may change. **Bill S-5, the Connected Care for Canadians Act**, would require health
 information technology that vendors license, sell or supply as a service to be interoperable,
@@ -134,7 +144,7 @@ why vintages differ.
 
 ### Worked example: a province profile
 
-Before estimating, fill in one profile per province in scope. Two rows for a hypothetical
+Before estimating, fill in one profile per province in scope. Below are two provinces for a hypothetical
 medication-reconciliation product; the right-hand entries are the questions to answer from
 primary sources, not assumptions.
 
@@ -145,6 +155,7 @@ primary sources, not assumptions.
 | Identity | Provincial health number and client registry rules | Health card number and provincial client registry |
 | Privacy statute and regulator | HIA; provincial commissioner | PHIPA; provincial commissioner |
 | Your legal role | Custodian, affiliate or service provider? | Health information custodian, agent or service provider? |
+| Binding interoperability rules | Any that apply to this product? | Which Ontario Health specifications under O. Reg. 329/04 apply to your customer? |
 | Onboarding | Provincial conformance and privacy assessment | Provincial conformance, privacy impact assessment |
 | Pan-Canadian standards required by the buyer | CA Core+ or PS-CA in the tender? | Same |
 | Data location and language terms | From contract | From contract |
@@ -181,8 +192,8 @@ Self-contained research exercise.
 3. **Map each province's privacy statute and your legal role under it** before designing
    consent and access.
 4. **Expect HL7v2 and document feeds next to FHIR** in the same province.
-5. **Treat Infoway and CIHI as standard setters, not regulators**, and watch Bill S-5 for the
-   point where that changes for vendors.
+5. **Treat Infoway and CIHI as standard setters, not regulators**, check Ontario's binding
+   specifications, and watch Bill S-5 for the point where the position changes for vendors.
 6. **Budget provincial onboarding as a project** with its own conformance and privacy steps.
 
 ## Check yourself

@@ -1,6 +1,6 @@
 # Payer data & value-based care
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -99,8 +99,7 @@ member's risk score. Three working modes exist: **prospective** (identify likely
 before a visit), **concurrent** (review documentation around the encounter) and
 **retrospective** (review charts after claims are processed).
 
-The earlier version of this chapter described the job as closing a documentation gap. That is
-half of it, and the dangerous half if taken alone. A diagnosis counts only if it is supported by
+Closing documentation gaps is only half the job, and the dangerous half if taken alone. A diagnosis counts only if it is supported by
 the medical record of a qualifying encounter. A platform that only finds codes to add, and never
 codes to remove, is an upcoding engine.
 
@@ -119,8 +118,9 @@ codes to remove, is an upcoding engine.
 
 - **RADV** (Risk Adjustment Data Validation) audits test whether submitted diagnoses are
   supported by medical records. CMS's 2023 rule allowing extrapolation of audit findings was
-  vacated by a federal court on 25 September 2025 on procedural grounds. The audits themselves
-  continue; check [CMS's RADV page](https://www.cms.gov/data-research/monitoring-programs/medicare-risk-adjustment-data-validation-program)
+  vacated by a federal court on 25 September 2025 on procedural grounds. The government appealed
+  to the Fifth Circuit (No. 25-11293), which heard argument in October 2026; I found no decision,
+  so extrapolation risk is not settled. The audits themselves continue; check [CMS's RADV page](https://www.cms.gov/data-research/monitoring-programs/medicare-risk-adjustment-data-validation-program)
   for the current method.
 - **False Claims Act.** In January 2026 Kaiser Permanente affiliates agreed to pay $556 million
   to resolve allegations of submitting invalid diagnosis codes for Medicare Advantage enrollees.
@@ -156,12 +156,16 @@ WHERE s.payment_year = 2027
     WHERE e.member_id = s.member_id
       AND e.hcc = s.hcc
       AND e.payment_year = s.payment_year
-      AND e.source_type IN ('ENCOUNTER', 'LINKED_CHART_REVIEW')
-      AND e.audio_only = FALSE
+      AND e.audio_only IS NOT TRUE
+      AND (e.source_type IN ('ENCOUNTER', 'LINKED_CHART_REVIEW')
+           OR (e.source_type = 'UNLINKED_CHART_REVIEW' AND e.ma_switcher IS TRUE))
   );
 ```
 
-Every row is revenue at risk and a record to review before submission.
+`ma_switcher` marks members who changed MA organizations, whose unlinked records still count.
+A missing `audio_only` value is treated as not audio-only; report those rows separately if
+your feeds cannot populate it. Every row returned is revenue at risk and a record to review
+before submission.
 
 ## Da Vinci: FHIR for payer-provider exchange
 
@@ -198,8 +202,9 @@ that references one `MeasureReport` per measure, with `DetectedIssue` resources 
 gaps. The operation is trial use; confirm payer support before designing around it.
 
 Since 2026 the same rule also sets process deadlines: prior-authorization decisions within 72
-hours for expedited requests and seven calendar days for standard ones, and a specific reason
-for every denial.
+hours for expedited requests and seven calendar days for standard ones (except for qualified
+health plan issuers on the federally facilitated exchanges), and a specific reason for every
+denial.
 
 ## Architecture implications
 

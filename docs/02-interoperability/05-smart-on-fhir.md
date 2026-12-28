@@ -1,6 +1,6 @@
 # SMART on FHIR
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -19,7 +19,7 @@ SMART (Substitutable Medical Applications, Reusable Technologies) App Launch is 
 
 ## Step 0: discovery
 
-An app should not hard-code endpoints. Every FHIR server that requires authorization must publish a JSON document at `[base]/.well-known/smart-configuration`:
+An app should not hard-code endpoints. Every FHIR server that supports SMART must publish a JSON document at `[base]/.well-known/smart-configuration`:
 
 ```json
 {
@@ -151,7 +151,7 @@ SMART v1 used `.read`, `.write` and `.*`. A v2 server that advertises `permissio
 patient/Observation.rs?category=http://terminology.hl7.org/CodeSystem/observation-category|laboratory
 ```
 
-That scope excludes vital signs, social history and every other Observation category. Which parameters a server honours in scopes is server-specific; check its documentation.
+That scope excludes vital signs, social history and every other Observation category. Certified US EHRs have a floor: [(g)(10)](https://onc-healthit.github.io/api-resource-guide/g10-criterion/) requires category-based granular scopes for `Condition` (encounter diagnosis, problem list, health concern) and `Observation` (laboratory, vital signs, social history, SDOH, survey, clinical test). Support for any other resource or parameter is server-specific; check its documentation.
 
 **Launch-context scopes** ask for context: `launch` (EHR launch), `launch/patient` and `launch/encounter` (standalone, or hints in an EHR launch).
 
@@ -194,7 +194,7 @@ Prefer asymmetric where the server supports it: a leaked JWKS URL is harmless, a
 - **Hard-coded endpoints** break when a site moves its authorization server. Use discovery.
 - **Unvalidated `iss`.** A forged launch link makes the app run discovery against an attacker's server and send it an authorization request. Keep an allow-list of FHIR base URLs.
 - **Assuming the requested scope was granted.** Users can deselect scopes, and servers can narrow them. Handle a 403 for a resource you asked for.
-- **No refresh token.** Servers decide which clients may have `offline_access`. A patient-facing app without one forces a new sign-in whenever the access token expires.
+- **No refresh token.** Servers decide which clients may have `offline_access`, but certified US EHRs must issue a refresh token valid for at least three months to confidential apps, and to native apps able to keep one secure (45 CFR 170.315(g)(10)). A patient-facing app without one forces a new sign-in whenever the access token expires.
 - **Tokens in the browser.** A token in local storage is exposed to any script injected into the page. Keep tokens server-side where you can.
 - **Mixed scope versions.** Sending v1 scopes to a v2-only server, or the reverse, can yield a rejected or empty grant; read `capabilities` first.
 - **Per-vendor differences.** Supported scopes, context parameters and token lifetimes differ by EHR and by site. Test against each target, not only the public sandbox.

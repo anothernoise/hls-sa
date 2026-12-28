@@ -1,6 +1,6 @@
 # Document & claims standards: C-CDA, X12 & prior auth
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -54,7 +54,7 @@ The parser's first job is to find sections by `templateId` and LOINC `code`. The
 
 ## X12: administrative EDI
 
-**ASC X12** defines the EDI transactions for US healthcare administration. HIPAA names the adopted standard: **X12 version 5010** for everything except retail pharmacy.
+**ASC X12** defines the EDI transactions for US healthcare administration. HIPAA names the adopted standard: **X12 version 5010** for the transactions below (retail pharmacy uses NCPDP), and **version 6020** for the newer claims-attachment pair.
 
 | Transaction | Purpose |
 | --- | --- |
@@ -65,6 +65,10 @@ The parser's first job is to find sections by `templateId` and LOINC `code`. The
 | **278** | Prior authorization and referral request and response |
 | **834** | Benefit enrollment and maintenance |
 | **820** | Premium payment |
+| **277** (6020) | Request for additional information to support a claim |
+| **275** (6020) | The additional information sent back to support a claim or encounter |
+
+**Claims attachments are now a HIPAA standard.** The final rule [CMS-0053-F](https://www.govinfo.gov/content/pkg/FR-2026-03-24/html/2026-05676.htm), published 24 March 2026, adopts X12N 277 (006020X313) to ask for documentation and X12N 275 (006020X314) to send it, with the clinical content as HL7 C-CDA (R2.1 templates and the CDA R2 Attachments guide), plus an HL7 standard for electronic signatures. Compliance is required by **26 May 2028**. It covers claims and encounters, not prior-authorization attachments.
 
 ### Worked example: reading an 837 professional claim
 
@@ -101,7 +105,7 @@ In FHIR terms a claim becomes a `Claim`, and the adjudicated result of an 837 pl
 
 ### Pharmacy is different: NCPDP
 
-Retail pharmacy claims do not use X12. The HIPAA standard is the **NCPDP Telecommunication Standard, version D.0**, a real-time claim adjudicated while the patient waits; e-prescribing uses NCPDP SCRIPT. The replacement is already final: under the December 2024 HIPAA rule, covered entities may use **Telecommunication version F6** (with Batch Standard version 15) from **11 August 2027** by trading-partner agreement and must use it from **11 February 2028**. A payer or PBM platform designed now should carry both versions through that window. The [`hls-pbm-claims-aws`](https://github.com/anothernoise/hls-pbm-claims-aws) repository for this domain is a scaffold (build-out planned).
+Retail pharmacy claims do not use X12. The HIPAA standard is the **NCPDP Telecommunication Standard, version D.0**, a real-time claim adjudicated while the patient waits; e-prescribing uses NCPDP SCRIPT. The replacement is already final: under the December 2024 HIPAA rule, covered entities may use **Telecommunication version F6** (with Batch Standard version 15) from **14 August 2027** by trading-partner agreement and must use it from **14 April 2028** (these are the dates after a [2025 rule](https://www.govinfo.gov/content/pkg/FR-2025-08-21/html/2025-15958.htm), 90 FR 40746, moved the original ones). A payer or PBM platform designed now should carry both versions through that window. The [`hls-pbm-claims-aws`](https://github.com/anothernoise/hls-pbm-claims-aws) repository for this domain is a scaffold (build-out planned).
 
 ## CMS-0057-F: interoperability and prior authorization
 
@@ -117,7 +121,7 @@ The **CMS Interoperability and Prior Authorization final rule (CMS-0057-F, 2024)
 | A specific reason for every denial, however the request was sent | From 2026 |
 | Public reporting of prior-authorization metrics | First report by 31 March 2026 |
 | Patient Access API extended with prior-authorization data; new Provider Access, Payer-to-Payer and **Prior Authorization** APIs | Generally 1 January 2027 |
-| Electronic Prior Authorization measure for clinicians and hospitals in the Promoting Interoperability programs | 2027 performance and reporting periods |
+| Electronic Prior Authorization measure for clinicians and hospitals in the Promoting Interoperability programs | Optional, with bonus points, for 2027; required from 2028 (as amended by the 2026 payment rules) |
 
 All four APIs use FHIR 4.0.1. The rule requires base standards and only **recommends** the implementation guides (CARIN Blue Button, Da Vinci PDex, and CRD, DTR and PAS for prior authorization). It does **not** cover prior authorization for drugs.
 

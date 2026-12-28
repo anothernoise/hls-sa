@@ -1,6 +1,6 @@
 # SQL-on-FHIR
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -53,7 +53,7 @@ A ViewDefinition is itself a FHIR resource. This one flattens HbA1c results:
   ],
   "where": [
     { "path": "code.coding.exists(system = 'http://loinc.org' and code = %hba1c)" },
-    { "path": "status = 'final' or status = 'amended'" }
+    { "path": "status = 'final' or status = 'amended' or status = 'corrected'" }
   ],
   "select": [
     {
@@ -182,7 +182,7 @@ flowchart LR
 - **Mixed units and codes.** A LOINC filter does not normalize units, and the same test may arrive under several codes. A view cannot expand a value set; resolve terminology upstream or join to a concept table in SQL.
 - **Unresolvable references.** Runners must resolve relative literal references such as `Patient/p-42`; other forms (absolute URLs, identifier-only references) are optional, and anything a runner cannot resolve comes back empty. Contained resources must be extracted into independent resources before views run. Orphan rate per foreign key is a metric worth tracking.
 - **Partial dates.** FHIR `dateTime` allows `2026` or `2026-03`. Decide how to cast them before the first `WHERE effective >= ...`.
-- **Status.** Without a `status` filter, `entered-in-error` and `cancelled` rows inflate counts.
+- **Status.** Without a `status` filter, `entered-in-error` and `cancelled` rows inflate counts. A filter that is too narrow loses results: in R4 `corrected` is its own code (grouped under `amended` in the code system), and FHIRPath `status = 'amended'` does not match it.
 - **Profile drift.** A view assumes a shape. Pin the profile and FHIR version it targets ([US Core / CA Baseline](./06-fhir-profiles-us-ca.md)); the model has a `fhirVersion` element for that.
 
 ## Lab

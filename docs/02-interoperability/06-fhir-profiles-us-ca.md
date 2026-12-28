@@ -1,6 +1,6 @@
 # FHIR profiles & regulation: US & Canada
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -13,11 +13,13 @@ After this chapter you will be able to:
 
 ## Base FHIR is a starting point, not a contract
 
-A bare [FHIR](./01-fhir.md) resource can hold almost anything in almost any shape, so two "FHIR-compliant" systems can still fail to interoperate. **Implementation guides (IGs)** close the gap by publishing **profiles**: constraints on a resource for a jurisdiction or use case. A profile fixes three things:
+A bare [FHIR](./01-fhir.md) resource can hold almost anything in almost any shape, so two "FHIR-compliant" systems can still fail to interoperate. **Implementation guides (IGs)** close the gap by publishing **profiles**: constraints on a resource for a jurisdiction or use case. Three kinds of constraint matter most:
 
 - **Cardinality**: which elements must be present.
 - **Terminology bindings**: which code systems and value sets are allowed, and how strictly.
 - **Must Support**: elements a server must be able to return and a client must be able to process when the data exists. It is not the same as "required".
+
+Profiles also use **slicing** (splitting a repeating element into named parts with their own rules, such as the systolic and diastolic components of a blood pressure), **fixed or pattern values** (a code or category that must be present) and **invariants** (FHIRPath rules across elements, such as "a name needs a family or given name, or a reason it is absent"). Authors commonly write them in FHIR Shorthand (FSH), compile it with SUSHI and publish the guide with the HL7 IG Publisher.
 
 Which IG you conform to depends on where you operate and who regulates you. The useful question is never "do you support FHIR?" but "which IG, which version, and who requires it?"
 

@@ -1,6 +1,6 @@
 # Patient & provider identity matching
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -17,7 +17,9 @@ Every [FHIR](./01-fhir.md) `Patient` has an `identifier`, but nothing makes two 
 assign the same person the same one. The US has no national patient identifier. That is a policy
 choice: a rider in the annual Labor-HHS appropriations bill (Section 510) has, for more than 25
 years, barred HHS from spending money to adopt a national unique patient identifier standard, and
-provider groups asked Congress again in 2025 to drop it from the fiscal year 2026 bill. Canada's provinces
+provider groups asked Congress again in 2025 to drop it from the fiscal year 2026 bill, but the
+enacted act ([P.L. 119-75](https://www.govinfo.gov/content/pkg/PLAW-119publ75/html/PLAW-119publ75.htm),
+3 February 2026) kept it. Canada's provinces
 issue health card numbers, which changes the problem but does not remove it (see
 [Canadian HLS architecture](./17-canadian-hls-architecture.md)).
 
@@ -87,6 +89,13 @@ With illustrative thresholds of 22 or more to link automatically and below 12 to
 pair goes to **manual review**. If a comparator that treats an initial as a partial match is
 added, first name stops counting against the pair and the score rises. That is how tuning works:
 better comparators and better thresholds, both tested on reviewed pairs.
+
+**A threshold alone is not enough.** Take twins, "Anna Smith" and "Ella Smith", who share
+last name, birth date, ZIP and phone. The score is 7.57 − 3.31 + 11.66 + 6.41 + 12.77 =
+**35.10**, far above the automatic-link threshold, because the model adds field weights as if
+the fields were independent. Add a rule that overrides the score: when first names clearly
+disagree (not an initial, nickname or typo) while the other fields agree strongly, send the
+pair to manual review.
 
 Three things make this workable at scale:
 

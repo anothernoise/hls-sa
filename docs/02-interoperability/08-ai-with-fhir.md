@@ -1,6 +1,6 @@
 # AI with FHIR
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -34,7 +34,7 @@ flowchart TB
 
 1. **FHIR-grounded RAG.** Fetch the relevant slice of a patient's record over the FHIR API, render it compactly and ground the model on it. Stanford's LLMonFHIR is an open demonstration of an app that uses an LLM to explain a patient's own FHIR records.
 2. **FHIR to ML features.** Use [Bulk Data export](./01-fhir.md) to pull a cohort, flatten it, and engineer features for prediction models ([clinical predictive modeling](../06-ai-ml/09-clinical-predictive-modeling.md)). The SMART team's Cumulus project applies this at population scale: bulk FHIR export, de-identification and annotation at each site, with aggregate results shared.
-3. **LLM emits FHIR.** Extraction and ambient-documentation tools turn conversation or free text into structured resources. An early study converted 3,671 snippets of clinical text into FHIR MedicationStatement resources with an LLM and reported over 90% exact match against human annotation. Good, and still one error in ten at best, which is why the write path below matters.
+3. **LLM emits FHIR.** Extraction and ambient-documentation tools turn conversation or free text into structured resources. An early study converted 3,671 snippets of clinical text into FHIR MedicationStatement resources with an LLM and reported over 90% exact match against human annotation. Good, but it still leaves up to one mismatch in ten, which is why the write path below matters.
 4. **Natural-language query over FHIR.** Translate a question into FHIR searches or into SQL over flattened views, run it, and answer from the result.
 
 How well do models do when they must act through a FHIR API instead of reading a prepared prompt? MedAgentBench, a Stanford benchmark with 300 clinician-written tasks over 100 realistic patients in a FHIR-compliant environment, reported a best success rate of about 70% for the strongest model tested in early 2025. Models have moved since, but the lesson holds: measure on FHIR-shaped tasks, not on question-answering benchmarks.

@@ -1,6 +1,6 @@
 # OMOP Common Data Model
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -47,6 +47,8 @@ OMOP is **person-centric**. Every clinical event row carries a `person_id`, a da
 | `observation` | Clinical facts that fit no other domain | Social history, family history, some survey answers |
 | `device_exposure`, `specimen`, `note`, `death` | Devices, specimens, free text, death | |
 | `drug_era`, `condition_era` | Derived continuous spans | Built from the event tables |
+| `payer_plan_period`, `cost` | Coverage spans; charges and payments tied to events | Filled mainly from claims |
+| `episode`, `episode_event` | Higher-level episodes, such as a disease phase or treatment regimen, linked to their events | Added in v5.4; used heavily in [oncology](./10-oncology-data.md) |
 
 ### The vocabulary tables (the core of OMOP)
 
@@ -139,7 +141,7 @@ The usual starting points by resource type are below, but the final table is sti
 | `Observation` | `measurement` or `observation` | Decided by the LOINC concept's domain, not by `category` |
 | `Procedure` | `procedure_occurrence` | Drug and device concepts route elsewhere |
 
-HL7's Vulcan accelerator publishes a **FHIR to OMOP implementation guide** (version 2.0.0, STU 1, December 2026) with mapping guidance, sample StructureMaps and a FHIR representation of the OMOP tables. Start there. A practical pipeline flattens FHIR first with [SQL-on-FHIR](./07-sql-on-fhir.md) ViewDefinitions and then maps tidy tables into the CDM.
+HL7's Vulcan accelerator publishes a **FHIR to OMOP implementation guide** (version 2.0.0, STU 1, December 2026) with mapping guidance, sample StructureMaps and a FHIR representation of the OMOP tables. Start there for the mapping decisions, but note that the guide is built on FHIR **R5**, while a Bulk Data export from a certified US EHR is R4: do not expect its StructureMaps and models to run on R4 data unchanged, and check and adapt each source element. A practical pipeline flattens FHIR first with [SQL-on-FHIR](./07-sql-on-fhir.md) ViewDefinitions and then maps tidy tables into the CDM.
 
 ## Trade-offs
 

@@ -1,6 +1,6 @@
 # DICOM & medical imaging
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -42,11 +42,15 @@ Each level has a globally unique identifier (UID), and integrations query and re
 
 An instance is not always an image. Its **SOP Class** says what it is: a CT image, a structured report, a segmentation, a presentation state. Pixel data is encoded in a **transfer syntax** (uncompressed, JPEG, JPEG 2000, High-Throughput JPEG 2000 and others); a viewer that cannot decode the stored transfer syntax shows nothing.
 
+Digital pathology uses the same model. A **whole-slide image** is stored as DICOM VL Whole Slide Microscopy Image instances: a multi-resolution pyramid of tiles, so a viewer fetches only the tiles on screen. The files are very large and many scanners write proprietary formats by default, so check what each one can export before planning storage and conversion.
+
 ## Two transports: DIMSE and DICOMweb
 
 ### DIMSE (classic)
 
 The original protocol runs over TCP between two **Application Entities** that know each other by AE title, host and port. IANA registers port 104 (historic) and 11112 for DICOM, and 2762 for DICOM over TLS. Operations include C-STORE (send), C-FIND (query), C-MOVE and C-GET (retrieve) and C-ECHO (connectivity test). DIMSE is everywhere inside hospitals. Two cautions: an AE title is a label, not authentication, and plain DIMSE is unencrypted, so use DICOM TLS or a VPN across any trust boundary. C-MOVE also needs the archive to know the destination in advance, which is a frequent cause of "query works, retrieve fails".
+
+Scanners also use DIMSE for workflow. With **Modality Worklist**, the scanner queries (by C-FIND) for the procedures scheduled on it, usually from the radiology information system, so patient and order identifiers are selected rather than retyped. **Modality Performed Procedure Step (MPPS)** reports back what was actually performed. Keep both working when you put a gateway or cloud archive in the path.
 
 ### DICOMweb
 
@@ -58,7 +62,7 @@ DICOMweb (DICOM Part 18) offers the same functions as RESTful HTTPS services, wh
 | **QIDO-RS** | GET | Query studies, series and instances; returns metadata, no pixels |
 | **WADO-RS** | GET | Retrieve instances, metadata, individual frames or rendered images |
 
-### Worked example: a worklist query
+### Worked example: a study search
 
 Find this year's CT studies for one patient, asking for the study description as an extra field:
 
@@ -140,11 +144,11 @@ DICOM carries PHI in three places: header attributes, private vendor tags, and t
 | Retain UIDs | Keep original UIDs (rarely appropriate outside the organization) |
 | Retain Safe Private | Keep private tags known to hold no identifying data |
 
-A de-identified object must set Patient Identity Removed (0012,0062) to `YES` and record the method used. The standard is explicit that applying a profile does not by itself make a data set de-identified: you still need a documented process, a decision on context and recipients, and a re-identification risk assessment under [HIPAA](../03-compliance/04-deidentification-consent.md). In practice: replace UIDs with a consistent mapping so the study hierarchy survives, shift dates per patient, drop private tags unless listed as safe, and run pixel checks on modalities known for burned-in text.
+A de-identified object must set Patient Identity Removed (0012,0062) to `YES` and record the method used. The standard is explicit that applying a profile does not by itself make a data set de-identified: you still need a documented process, a decision on context and recipients, and, under [HIPAA](../03-compliance/04-deidentification-consent.md), one of its two methods: Safe Harbor (remove the listed identifiers, with no actual knowledge that the rest could identify someone) or Expert Determination (a qualified expert's documented re-identification risk assessment). In practice: replace UIDs with a consistent mapping so the study hierarchy survives, shift dates per patient, drop private tags unless listed as safe, and run pixel checks on modalities known for burned-in text.
 
 ## Cloud architecture concerns
 
-The managed services (AWS HealthImaging, Google Cloud Healthcare API DICOM stores, Azure Health Data Services DICOM service) all expose DICOMweb, with differences worth checking. AWS HealthImaging, for example, organizes instances into image sets, returns frames encoded as High-Throughput JPEG 2000, and adds its own APIs beside the DICOMweb ones; a viewer must be able to decode what the store returns.
+The managed services (AWS HealthImaging, Google Cloud Healthcare API DICOM stores, Azure Health Data Services DICOM service) all expose DICOMweb, with differences worth checking. AWS HealthImaging, for example, organizes instances into image sets and adds its own APIs beside the DICOMweb ones. It returns frames in the [stored transfer syntax](https://docs.aws.amazon.com/healthimaging/latest/devguide/supported-transfer-syntaxes.html): High-Throughput JPEG 2000 lossless by default for most lossless input (a data store can be created with JPEG 2000 lossless instead), while lossy JPEG, lossy JPEG 2000 and HTJ2K, JPEG XL and video keep their original encoding. Viewers and model loaders must check `StoredTransferSyntaxUID`.
 
 | Decision | Options | Trade-off |
 | --- | --- | --- |
@@ -183,12 +187,12 @@ The [`hls-imaging-ai`](https://github.com/anothernoise/hls-imaging-ai) repositor
 - Search with QIDO-RS, fetch pixels lazily, and pre-fetch priors on order.
 - Store AI output as SEG and SR, not screenshots, and write it back to the same archive.
 - Publish an `ImagingStudy` per study so the clinical record can find the images.
-- Treat de-identification as a pipeline with a named profile, a consistent UID map, pixel checks and a risk assessment.
+- Treat de-identification as a pipeline with a named profile, a consistent UID map, pixel checks and a documented HIPAA method.
 - Keep pixels, viewers and compute in one region, and extract headers to a queryable table for analytics.
 
 ## Check yourself
 
-1. A clinician opens a worklist of 200 studies. Should it use QIDO-RS or WADO-RS, and why does that matter for cost?
+1. A clinician opens a list of 200 studies. Should it use QIDO-RS or WADO-RS, and why does that matter for cost?
 2. Why is DICOMweb preferred over DIMSE for cloud architecture, and what two security properties does plain DIMSE lack?
 3. Name three places PHI can hide in a DICOM object. Which options of the confidentiality profile deal with the pixels?
 4. An AI model outlines a lung nodule and measures it. Which DICOM objects should carry the outline and the measurement?

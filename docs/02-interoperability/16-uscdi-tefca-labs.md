@@ -1,6 +1,6 @@
 # USCDI, information blocking & TEFCA: operational labs
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -49,8 +49,16 @@ curl -s -H 'Accept: application/fhir+json' "$BASE/metadata" |
 
 `supportedProfile` entries are canonical URLs, often with a version suffix such as
 `http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient|6.1.0`. That suffix is your
-implemented US Core version. Confirm it with [Inferno](https://inferno.healthit.gov/), ONC's test
-tool for the standardized API criterion.
+implemented US Core version. The suffix is optional and many servers omit it. In that case check
+which guides and published capability statements the server declares:
+
+```bash
+curl -s -H 'Accept: application/fhir+json' "$BASE/metadata" |
+  jq -r '(.implementationGuide[]?), (.instantiates[]?)'
+```
+
+Both are optional too. Either way, confirm with [Inferno](https://inferno.healthit.gov/), ONC's
+test tool for the standardized API criterion.
 
 **Step 2 — pull the target version's element list** from the
 [USCDI page](https://isp.healthit.gov/united-states-core-data-interoperability-uscdi) and the

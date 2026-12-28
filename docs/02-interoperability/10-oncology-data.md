@@ -1,6 +1,6 @@
 # Oncology data
 
-> _Last reviewed: 2026-12-21 — see the [freshness policy](../appendix/maintenance.md)._
+> _Last reviewed: 2026-12-27 — see the [freshness policy](../appendix/maintenance.md)._
 
 ## Learning objectives
 
@@ -36,7 +36,7 @@ flowchart TB
 
 | Standard | What it codes | Notes as of December 2026 |
 | --- | --- | --- |
-| **ICD-O-3** | Tumour **topography** (site) and **morphology** (histology plus a behaviour digit) | WHO classification used by registries and pathology. Current update is ICD-O-3.2 (2019). Different from ICD-10 |
+| **ICD-O-3** | Tumour **topography** (site) and **morphology** (histology plus a behaviour digit) | WHO classification used by registries and pathology. Current update is ICD-O-3.2 (2019). [ICD-O-4](https://www.iarc.who.int/news-events/an-overview-of-the-new-international-classification-of-diseases-for-oncology-4th-edition-icd-o-4/) was announced in January 2026, harmonised with ICD-11 (tables online, book in preparation); I found no registry adoption date, so store the edition with every code. Different from ICD-10 |
 | **AJCC TNM staging** | Tumour (T), Nodes (N), Metastasis (M) and the stage group | Site-specific rules. The 8th edition is being replaced site by site with "Version 9" protocols. **Not part of any published USCDI version** |
 | **mCODE** | A minimal common FHIR data set for oncology | HL7 FHIR IG on R4; STU 4 (4.0.0) published February 2025; driven by the CodeX accelerator |
 | **NAACCR** | Central cancer registry data dictionary and transmission formats | Updated annually. Version 26 took effect on 1 January 2026 |
@@ -54,6 +54,12 @@ secondary cancer conditions, stage (TNM and non-TNM systems such as FIGO, Rai, B
 tumour markers, genomics reports and variants, cancer-related medications, surgery and
 radiotherapy course summaries, performance status (ECOG, Karnofsky) and disease status.
 
+Images and radiotherapy detail have their own standard, **DICOM**. Its radiotherapy objects
+(DICOM-RT: structure set, plan, dose and treatment records) hold what a course summary only
+summarizes, and pathology slides can be stored as DICOM whole-slide images. Keep them in an
+imaging archive and link them to the cancer record by patient and study identifiers; see
+[DICOM & medical imaging](./02-dicom-imaging.md).
+
 ### Worked example: diagnosis and stage in mCODE
 
 A left-breast invasive ductal carcinoma, clinical stage IIB, staged under the AJCC 8th edition.
@@ -62,6 +68,7 @@ Abbreviated, adapted from the IG's examples.
 ```json
 {
   "resourceType": "Condition",
+  "id": "primary-breast",
   "meta": { "profile": [ "http://hl7.org/fhir/us/mcode/StructureDefinition/mcode-primary-cancer-condition" ] },
   "extension": [ {
     "url": "http://hl7.org/fhir/us/mcode/StructureDefinition/mcode-histology-morphology-behavior",
@@ -69,6 +76,7 @@ Abbreviated, adapted from the IG's examples.
       "display": "Infiltrating duct carcinoma (morphologic abnormality)" } ] } } ],
   "clinicalStatus": { "coding": [ { "system": "http://terminology.hl7.org/CodeSystem/condition-clinical", "code": "active" } ] },
   "verificationStatus": { "coding": [ { "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status", "code": "confirmed" } ] },
+  "category": [ { "coding": [ { "system": "http://terminology.hl7.org/CodeSystem/condition-category", "code": "problem-list-item" } ] } ],
   "code": { "coding": [ { "system": "http://snomed.info/sct", "code": "353431000119107",
     "display": "Primary malignant neoplasm of female left breast (disorder)" } ] },
   "subject": { "reference": "Patient/p1" },
@@ -83,6 +91,7 @@ Abbreviated, adapted from the IG's examples.
   "id": "stage-clinical",
   "meta": { "profile": [ "http://hl7.org/fhir/us/mcode/StructureDefinition/mcode-tnm-stage-group" ] },
   "status": "final",
+  "category": [ { "coding": [ { "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "imaging" } ] } ],
   "code": { "coding": [ { "system": "http://snomed.info/sct", "code": "399537006", "display": "Clinical TNM stage grouping" } ] },
   "subject": { "reference": "Patient/p1" },
   "focus": [ { "reference": "Condition/primary-breast" } ],
